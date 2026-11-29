@@ -74,6 +74,8 @@ Match the existing inline HTML/CSS/JavaScript style in `ui/index.html`: two-spac
 
 - Use the same shared trigger and popup styling for every `view logs`. Place it immediately after the refresh control on the RAG «Коллекции» tab for the latest inventory refresh. Inside the selected collection use exactly one `view logs` at the far right of the collection header. This journal contains every request made for the selected collection, including automatic loads, document operations, vectorization, indexes, configuration, and snapshots. Open it with the URL filter empty so the full journal is visible.
 - Keep `view logs` open when the surrounding page scrolls. Provide a close button and support Escape. Preserve token usage counters and their detail objects when masking credentials in HTTP logs.
+- Show the full top-level `sessionId` from the JSON request body in Chat Webhook Debug. Keep normal masking for credentials, headers, query parameters, response bodies, and other log views.
+- In Chat Debug, show the Response section from the start of the request. Display the literal `N/A` while the response body is unavailable, and use JsonViewer as soon as a body is present.
 
 - Every outgoing URL request must record the request before sending and then its response or network error. Provide a compact control to inspect these records, including pending and failed requests. For collection operations use the shared collection journal in the header. Show method, URL, HTTP status, and timing as standard labelled parameter/value pairs; show request and response JSON with the shared JsonViewer. Mask credentials and secrets in headers and echoed responses, and keep diagnostics in memory rather than persistent storage.
 

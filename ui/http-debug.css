@@ -15,6 +15,7 @@
 .http-debug-heading button.debug-response-headers-toggle { box-sizing:border-box; min-height:0; height:22px; line-height:1; margin:0; }
 .http-debug-heading .debug-view-toggle > button { padding:0 5px; }
 .http-debug-section pre { margin:0; padding:10px; max-height:260px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:11px/1.6 var(--font-mono,var(--mono)); }
+.http-debug-unavailable {margin:0;padding:6px 10px;color:var(--text-muted,var(--muted));font:11px/1.6 var(--font-mono,var(--mono));}
 .http-debug-section .debug-response-headers { margin:6px 10px; overflow-wrap:anywhere; font:11px/1.7 var(--font-mono,var(--mono)); }
 .http-debug-heading button.debug-response-headers-toggle { flex:0 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; padding:0; border:0; background:transparent; color:#89b6cb; font:11px/1 var(--font-mono,var(--mono)); cursor:pointer; }
 .http-debug-section .debug-response-headers-toggle::before { content:'▸'; margin-right:4px; }

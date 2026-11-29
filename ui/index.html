@@ -5790,12 +5790,17 @@ function appendDebug(row, debugData) {
     if (receivedContract.response) contract.response = { ...contract.response, headers: receivedContract.response.headers };
   }
   const responseBadge = contract.summary.transport === 'stub' || contract.summary.transport === 'webhook-inline' ? 'debugLocalProvided' : 'debugServerProvided';
-  const debugPackage = { sections: debugContractSections(contract, responseBadge) };
   const wrap = row.querySelector('.bubble-wrap');
   if (!wrap) return;
   const safeContract = sanitizeDebugValue(contract);
+  if (safeContract.request) {
+    const {request} = safeContract;
+    if (request.headers) request.headers = HttpDebug.clean(request.headers);
+    if (request.endpoint) request.endpoint = HttpDebug.clean(request.endpoint);
+    if (request.url) request.url = HttpDebug.clean(request.url);
+  }
   row.chatHistoryDebug = safeContract;
-  const safePackage = { sections: debugPackage.sections.map(section => ({ id: section.id, title: t(section.titleKey), source: t(section.badgeKey), data: sanitizeDebugValue(section.data) })) };
+  const safePackage = { sections: debugContractSections(safeContract, responseBadge).map(section => ({ id: section.id, title: t(section.titleKey), source: t(section.badgeKey), data: sanitizeDebugValue(section.data) })) };
   const details = document.createElement('details');
   details.className = 'debug-block';
   details.open = pendingOpen ?? (debugMode === 'expanded');
@@ -5826,11 +5831,11 @@ function appendDebug(row, debugData) {
       const response = safePackage.sections.find(section => section.id === 'response');
       packageEl.append(HttpDebug.record({
         request:safeContract.request||{},
-        response:safeContract.summary.status==='pending'?null:{...safeContract.response,body:response?.data},
+        response:safeContract.summary.status==='pending'?{}:{...safeContract.response,body:response?.data??undefined},
         startedAt:safeContract.request?.timestamp,
         status:safeContract.response?.http_status??safeContract.summary.status,
         ms:safeContract.timing?.elapsed_ms
-      },()=>lang));
+      },()=>lang,{showChatSessionId:info.transport==='webhook'}));
       return;
     }
     const section = document.createElement(safeSection.id === 'summary' ? 'section' : 'details');
