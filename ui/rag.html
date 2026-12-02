@@ -23,6 +23,7 @@
   <script src="json-viewer.js?v=1.6.5" defer></script>
   <script src="http-debug.js?v=1.6.5" defer></script>
   <link rel="stylesheet" href="http-debug.css?v=1.6.5">
+  <script src="rag-payload.js?v=1.6.5" defer></script>
   <script src="rag-page.js?v=1.6.5" defer></script>
   <script src="compact-select.js?v=1.6.5" defer></script>
   <script src="provider-panel.js?v=1.6.5" defer></script>
@@ -67,7 +68,8 @@
             <div id="rag-edit-document" hidden>
             <label>Текст документа<textarea id="rag-text" rows="5" placeholder="Текст для базы знаний"></textarea></label>
             <label class="rag-optional-document">Метаданные (JSON)<textarea id="rag-metadata" class="code" rows="3" spellcheck="false"></textarea></label>
-            <div class="actions rag-editor-actions"><button id="rag-update" type="button" class="primary">Сохранить изменения</button><button id="rag-delete" type="button" class="danger">Удалить документ</button></div>
+            <div id="rag-payload-editor-warning" class="rag-payload-message hint" role="status"></div>
+            <div class="actions rag-editor-actions"><button id="rag-save-payload" type="button" class="primary">Сохранить Payload</button><button id="rag-update" type="button">Пересчитать вектор и сохранить</button><button id="rag-delete" type="button" class="danger">Удалить точку</button><button id="rag-delete-import" type="button" class="danger" hidden>Удалить импорт</button></div>
             </div>
           </section>
           <section id="rag-add-files">
@@ -98,6 +100,24 @@
           </section>
         </div>
         <section id="rag-create-document" class="ym-hide-content">
+          <fieldset id="rag-payload-config" class="rag-operation-settings">
+            <legend>Payload Configuration</legend>
+            <div class="rag-payload-fields">
+              <label>Content Payload Key<input id="rag-payload-content" required spellcheck="false" aria-describedby="rag-payload-content-error"><span id="rag-payload-content-error" class="rag-payload-field-error"></span></label>
+              <label>Metadata Payload Key<input id="rag-payload-metadata" required spellcheck="false" aria-describedby="rag-payload-metadata-error"><span id="rag-payload-metadata-error" class="rag-payload-field-error"></span></label>
+            </div>
+            <div class="actions"><button id="rag-payload-defaults" type="button">Restore Defaults</button></div>
+            <details class="debug-section rag-json-panel"><summary>Payload JSON Preview</summary><pre id="rag-payload-preview"></pre><div class="actions"><button id="rag-copy-preview" type="button">Copy JSON</button></div></details>
+            <details class="rag-payload-n8n">
+              <summary>n8n Qdrant Vector Store Configuration</summary>
+              <p class="hint">Укажите в n8n те же ключи текста и объекта метаданных. Для поиска используйте ту же модель и размерность эмбеддингов.</p>
+              <pre id="rag-payload-n8n"></pre>
+              <button id="rag-copy-n8n" type="button">Copy Configuration</button>
+              <a href="https://docs.n8n.io/integrations/builtin/cluster-nodes/root-nodes/n8n-nodes-langchain.vectorstoreqdrant/" target="_blank" rel="noopener">Документация n8n ↗</a>
+              <a href="https://github.com/gkorobkov/AI-Agents-Lab/blob/main/Part_3/Workflow_3.1_Tools_Memory_RAG.json" target="_blank" rel="noopener">Пример workflow ↗</a>
+            </details>
+            <div id="rag-payload-feedback" class="rag-payload-message hint" role="status"></div>
+          </fieldset>
           <label>Текст документа<textarea id="rag-new-text" rows="5" placeholder="Текст для базы знаний"></textarea></label>
           <label class="rag-optional-document">Метаданные JSON (необязательно)<textarea id="rag-new-metadata" class="code" rows="3" spellcheck="false"></textarea></label>
           <div class="actions"><button id="rag-create" type="button" class="primary" data-rag-status="create-status" aria-describedby="rag-create-status">Создать документ</button></div>

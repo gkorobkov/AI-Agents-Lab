@@ -25,3 +25,4 @@
   .debug-json-node > summary::before { content: '›'; display: inline-block; width: 13px; color: var(--accent2, var(--cyan)); }
   .debug-json-node[open] > summary::before { content: '⌄'; }
   .debug-json-node > summary:focus-visible { outline: 1px solid var(--accent2, var(--cyan)); outline-offset: -1px; }
+  .debug-array-toggle { display:block; min-height:0; margin:3px 0 0; padding:2px 6px; color:var(--accent2,var(--cyan)); font:inherit; white-space:normal; text-align:start; }

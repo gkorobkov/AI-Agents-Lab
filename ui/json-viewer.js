@@ -29,7 +29,7 @@ function renderDebugJson(container, content, format = true) {
   }
   container.appendChild(document.createTextNode(content.slice(offset)));
 }
-function renderDebugTree(container, content) {
+function parseTree(content) {
   // Keep literal tokens intact, including large numbers and duplicate object keys.
   const tokens = content.match(/"(?:\\.|[^"\\])*"|[{}\[\],:]|[^\s{}\[\],:]+/g) || [];
   const stack = [];
@@ -43,7 +43,78 @@ function renderDebugTree(container, content) {
     if (parent) parent.children.push(node); else root = node;
     if (token === '{' || token === '[') stack.push(node);
   });
-  function appendNode(parent, node, open = false) {
+  return root;
+}
+function arrayWindow(length, {head, tail}, expanded = false) {
+  return !expanded && length > head + tail ? {head, tail, hidden:length-head-tail} : {head:length, tail:0, hidden:0};
+}
+function arrayLabel(node, context) {
+  const {children} = node;
+  if (context === 'sparse') return 'Ненулевых компонентов: ' + children.length;
+  if (!context) return 'Элементов: ' + children.length;
+  if (children.length && children.every(child=>child.type === '[')) {
+    const size = children[0].children.length;
+    return 'Векторов: ' + children.length + (children.every(child=>child.children.length === size) ? ' · размерность: ' + size : '');
+  }
+  return 'Размерность: ' + children.length;
+}
+function childContext(parent, child, context, depth) {
+  if (depth === 0 && child.key === '"vector"') return 'vector';
+  return context && parent.type === '{' && (child.key === '"indices"' || child.key === '"values"')
+    && parent.children.some(node=>node.key === '"indices"' && node.type === '[')
+    && parent.children.some(node=>node.key === '"values"' && node.type === '[')
+    ? 'sparse' : context;
+}
+function appendArray(parent, node, options, context, append) {
+  const button = document.createElement('button');
+  button.type = 'button'; button.className = 'debug-array-toggle';
+  let expanded = false;
+  function render() {
+    const {head, tail, hidden} = arrayWindow(node.children.length,options,expanded);
+    parent.replaceChildren();
+    const add = index=>append(parent,node.children[index],index);
+    for (let index=0; index<head; index++) add(index);
+    const vector = context === 'vector' && !node.children.some(child=>child.type === '[');
+    const captions = [arrayLabel(node,context), hidden ? '… скрыто ' + hidden : '', expanded ? (vector ? 'Свернуть вектор' : 'Свернуть массив') : (vector ? 'Показать весь вектор' : 'Показать весь массив')];
+    button.textContent = captions.filter(Boolean).join(' · ');
+    button.setAttribute('aria-expanded',String(expanded));
+    parent.append(button);
+    for (let index=node.children.length-tail; index<node.children.length; index++) add(index);
+  }
+  button.onclick = () => { expanded = !expanded; render(); button.focus({preventScroll:true}); };
+  render();
+}
+function literal(token, isKey = false) {
+  const span = document.createElement('span');
+  span.className = isKey ? 'json-key' : token.startsWith('"') ? 'json-string' : /^(true|false|null)$/.test(token) ? 'json-literal' : 'json-number';
+  span.textContent = token;
+  return span;
+}
+function renderWindowedText(container, content, options) {
+  function appendNode(parent, node, depth = 0, context, comma = false) {
+    const branch = node.type === '{' || node.type === '[';
+    if (node.key && !/^\d+$/.test(node.key)) parent.append(literal(node.key,true), ': ');
+    if (!branch) { parent.append(literal(node.type), comma ? ',' : ''); return; }
+    parent.append(node.type);
+    if (node.children.length) {
+      const body = document.createElement('span');
+      body.className = 'debug-json-array-body';
+      const append = (host, child,index)=>{
+        host.append('\n'+'  '.repeat(depth+1));
+        appendNode(host,child,depth+1,childContext(node,child,context,depth),index<node.children.length-1);
+      };
+      if (node.type === '[' && arrayWindow(node.children.length,options).hidden) appendArray(body,node,options,context,append);
+      else node.children.forEach((child,index)=>append(body,child,index));
+      parent.append(body,'\n'+'  '.repeat(depth));
+    }
+    parent.append((node.type === '{' ? '}' : ']') + (comma ? ',' : ''));
+  }
+  container.replaceChildren();
+  const root = parseTree(content);
+  if (root) appendNode(container,root);
+}
+function renderDebugTree(container, content, options) {
+  function appendNode(parent, node, open = false, depth = 0, context) {
     const branch = node.type === '{' || node.type === '[';
     const el = document.createElement(branch ? 'details' : 'div');
     el.className = branch ? 'debug-json-node' : 'debug-json-leaf';
@@ -54,6 +125,7 @@ function renderDebugTree(container, content) {
     const value = document.createElement('span');
     value.className = branch ? '' : node.type.startsWith('"') ? 'json-string' : /^(true|false|null)$/.test(node.type) ? 'json-literal' : 'json-number';
     value.textContent = branch ? `${node.type}${node.children.length ? '…' : ''}${node.type === '{' ? '}' : ']'} (${node.children.length})` : node.type;
+    if (options && context && node.type === '[') value.textContent += ' · ' + arrayLabel(node,context);
     line.appendChild(value);
     if (branch) {
       el.appendChild(line);
@@ -62,15 +134,19 @@ function renderDebugTree(container, content) {
         if (!el.open || loaded) return;
         loaded = true;
         const children = document.createElement('div'); children.className = 'debug-json-children';
-        node.children.forEach(child => appendNode(children, child)); el.appendChild(children);
+        const append = (host,child)=>appendNode(host,child,false,depth+1,childContext(node,child,context,depth));
+        if (options && node.type === '[' && arrayWindow(node.children.length,options).hidden) appendArray(children,node,options,context,append);
+        else node.children.forEach(child=>append(children,child));
+        el.appendChild(children);
       };
       el.addEventListener('toggle', populate); el.open = open; populate();
     }
     parent.appendChild(el);
   }
+  const root = parseTree(content);
   if (root) appendNode(container, root, true);
 }
-  function create({pre, heading, before = null, language = () => 'ru'}) {
+  function create({pre, heading, before = null, language = () => 'ru', arrayPreview}) {
     const toggle = document.createElement('span'); toggle.className = 'debug-view-toggle';
     toggle.setAttribute('role','group');
     const tree = document.createElement('div'); tree.className = 'debug-json-tree'; tree.hidden = true;
@@ -84,7 +160,7 @@ function renderDebugTree(container, content) {
       toggle.append(button); return button;
     });
     function show() {
-      if (mode === 'tree' && !loaded) { renderDebugTree(tree,content); loaded = true; }
+      if (mode === 'tree' && !loaded) { renderDebugTree(tree,content,arrayPreview); loaded = true; }
       pre.hidden = mode === 'tree'; tree.hidden = mode !== 'tree';
       buttons.forEach(button => button.setAttribute('aria-pressed',String(button.dataset.view === mode)));
     }
@@ -99,8 +175,10 @@ function renderDebugTree(container, content) {
       buttons[1].disabled = !valid;
       buttons[1].title = valid ? '' : ru ? 'Данные не содержат корректный JSON' : 'Data is not valid JSON';
       if (!valid) mode = 'text';
-      renderDebugJson(pre,content); show();
+      if (valid && arrayPreview) renderWindowedText(pre,content,arrayPreview);
+      else renderDebugJson(pre,content);
+      show();
     }};
   }
-  window.JsonViewer = {renderText:renderDebugJson,renderTree:renderDebugTree,create};
+  window.JsonViewer = {renderText:renderDebugJson,renderTree:renderDebugTree,create,arrayWindow};
 })();

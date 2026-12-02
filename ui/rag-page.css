@@ -321,6 +321,17 @@
 #rag-workbench>#rag-collection-panel {margin-top:12px;border-left:2px solid var(--cyan);padding-left:12px;}
 .rag-collection-head h2, .rag-collection-head .rag-stat-strip { -webkit-user-select:text; user-select:text; cursor:text; }
 .rag-operation-settings {min-width:0;max-width:42rem;padding:6px 10px 8px;border:1px solid var(--border);border-radius:4px;background:var(--surface);margin:0 0 10px;}
+.rag-payload-fields {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;}
+.rag-payload-fields label {margin:0;}
+.rag-payload-fields input[aria-invalid=true] {border-color:var(--error);}
+.rag-payload-message {block-size:3lh;overflow:auto;overflow-wrap:anywhere;}
+.rag-payload-fields .rag-payload-field-error {block-size:1lh;overflow:auto;overflow-wrap:anywhere;color:var(--error);font:11px/1.5 'Segoe UI',sans-serif;}
+.rag-payload-n8n {margin-top:5px;}
+.rag-payload-n8n a {display:inline-block;margin-inline-start:8px;}
+.rag-json-panel > .actions,.rag-point-json > .rag-payload-message {padding:4px 8px;}
+.rag-json-panel > .actions button,.rag-payload-n8n button {min-height:26px;padding:3px 7px;font-size:11px;}
+.rag-point-json pre,.rag-point-json .debug-json-leaf {white-space:pre-wrap;overflow-wrap:anywhere;}
+@media(max-width:640px) { .rag-payload-fields {grid-template-columns:minmax(0,1fr);} }
 .rag-operation-settings > legend {padding:0 4px;font-size:12px;color:var(--cyan);}
 .rag-operation-settings > .rag-import-fields {margin-bottom:0;}
 .rag-operation-embedding {display:flex;flex-wrap:wrap;align-items:flex-end;gap:4px 10px;padding:0;margin:0 0 8px;}

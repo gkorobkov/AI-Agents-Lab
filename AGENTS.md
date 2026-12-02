@@ -85,6 +85,8 @@ Match the existing inline HTML/CSS/JavaScript style in `ui/index.html`: two-spac
 
 ## JSON presentation
 
+- In RAG, configure content and metadata keys per Qdrant REST URL and collection. Read legacy payloads without migrating them. Load vectors on demand in Point JSON and shorten arrays only in the display. Copy actions always use the full original data.
+
 - Show selected RAG model metadata beside the model list with the shared JsonViewer. Compact styling may reduce spacing and font size while preserving syntax colors and expand/collapse controls. Keep the viewer within the panel and scroll long content internally.
 
 - Always render read-only JSON using the shared site `JsonViewer` component (`ui/json-viewer.js` and its CSS), with the standard syntax colors and expand/collapse behavior. Do not display JSON as uncolored plain text or introduce a separate highlighter. Editable JSON fields may remain text editors; provide the standard colored viewer for previews and results.

@@ -143,14 +143,15 @@
   function recordsNotice(message) {
     $('records-notice').textContent = $('records-notice').title = message;
   }
-  async function refreshAfterMutation(ctx, message) {
+  async function refreshAfterMutation(ctx, message, reveal = true) {
+    clearSearchResults();
     const warnings = [];
     try { await browse(ctx, null); } catch (error) { warnings.push('Список документов не обновлён: ' + error.message); }
     try { await window.RagConsole?.afterMutation(); } catch (error) { warnings.push('Статистика не обновлена: ' + error.message); }
     const result = message + (warnings.length ? ' Данные уже сохранены. ' + warnings.join(' ') + ' Нажмите «Обновить документы»; повторно загружать файл не нужно.' : ' Список документов и статистика обновлены.');
     if (!$('records-notice').textContent||warnings.length) recordsNotice(result);
     status(result, false);
-    window.RagConsole?.revealDocuments();
+    if (reveal) window.RagConsole?.revealDocuments();
     document.dispatchEvent(new CustomEvent('rag:operation', {detail:{phase:'saved', message:result, collection:ctx.collection}}));
   }
   const persist = () => {
@@ -201,6 +202,8 @@
   document.addEventListener('input', event => clearFieldError(event.target));
   document.addEventListener('change', event => clearFieldError(event.target));
   function resetRecords() {
+    observedPayloads = [];
+    clearSearchResults();
     nextOffset = null; documentPage = 0; documentOffsets = [null]; documentTotal = null;
     $('prev').hidden = $('next').hidden = true;
     recordsNotice('');
@@ -215,6 +218,7 @@
     $('text').value='';
     $('metadata').value=cfg.metadata;
     $('edit-document').hidden=true;
+    $('delete-import').hidden=true;
     $('raw-point').value='{}';
     $('payload-only').value='{}';
   }
@@ -247,6 +251,59 @@
     if (needsCollection && !collection) throw new Error('Укажите имя коллекции.');
     const key = $('qdrant-key').value.trim();
     return { base:urlValue('qdrant-url'), useProxy:qdrantProxy.read(), key, collection, path:'/collections/' + encodeURIComponent(collection) };
+  }
+  const defaultPayload = {content:cfg.textField, metadata:cfg.metadataField};
+  const payloadFields = {content:$('payload-content'), metadata:$('payload-metadata')};
+  const payloadSlot = 'ai_rag_payload:' + location.hostname;
+  const payloadSettings = new Map();
+  try {
+    for (const [scope, entry] of Object.entries(JSON.parse(localStorage.getItem(payloadSlot) || '{}'))) {
+      const current = RagPayload.validate(entry?.current);
+      if (current.valid) payloadSettings.set(scope, {
+        current:current.config,
+        history:(Array.isArray(entry.history) ? entry.history : []).map(RagPayload.validate).filter(result=>result.valid).map(result=>result.config)
+      });
+    }
+  } catch (_) {}
+  const payloadScope = ctx => RagPayload.scope(ctx.base, ctx.collection);
+  const knownPayloads = ctx => {
+    const entry = payloadSettings.get(payloadScope(ctx));
+    return [entry?.current, ...(entry?.history || []), defaultPayload].filter(Boolean);
+  };
+  const normalizePayload = (ctx, payload) => RagPayload.normalize(payload, knownPayloads(ctx), cfg.textField);
+  function storePayload(ctx, config, used = false) {
+    const scope = payloadScope(ctx), previous = payloadSettings.get(scope);
+    const history = [...(previous?.history || []), ...(used ? [config] : [])];
+    const entries = new Map(history.map(item => [JSON.stringify(item), item]));
+    payloadSettings.set(scope, {current:config, history:[...entries.values()]});
+    try { localStorage.setItem(payloadSlot, JSON.stringify(Object.fromEntries(payloadSettings))); } catch (_) {}
+  }
+  function payloadValues() {
+    return RagPayload.validate(Object.fromEntries(Object.entries(payloadFields).map(([name, input]) => [name, input.value])));
+  }
+  function requirePayloadConfig() {
+    const {config, errors, valid} = payloadValues();
+    if (!valid) {
+      const [name, message] = Object.entries(errors)[0];
+      syncPayloadPreview();
+      payloadFields[name].focus();
+      throw Error(message);
+    }
+    return config;
+  }
+  let observedPayloads = [];
+  function incompatiblePayload(payload, config) {
+    return RagPayload.normalize(payload, [config], cfg.textField).kind !== 'nested';
+  }
+  async function confirmPayloadLayout(ctx, config) {
+    const fields = [config.content, config.metadata];
+    const result = await qdrant(ctx, '/points/scroll', 'POST', {
+      limit:1, with_payload:true, with_vector:false,
+      filter:{should:fields.map(key=>({is_empty:{key}}))}
+    });
+    if (!Array.isArray(result.points)) throw Error('Не удалось проверить структуру Payload коллекции.');
+    const mixed = result.points.length || observedPayloads.some(payload=>incompatiblePayload(payload, config));
+    return !mixed || confirm('В коллекции есть записи с другой структурой Payload. Смешанные структуры могут повлиять на поиск в n8n. Продолжить запись с выбранными ключами?');
   }
   function integer(id, name, max = Number.MAX_SAFE_INTEGER) {
     const n = Number($(id).value);
@@ -399,6 +456,111 @@
     }
     return chunks;
   }
+  const fileTexts = new WeakMap();
+  function fileText(file) {
+    if (!fileTexts.has(file)) fileTexts.set(file, (async()=>{
+      let text;
+      try { text = new TextDecoder('utf-8', {fatal:true}).decode(await file.arrayBuffer()); }
+      catch (_) { throw new Error('Файл «' + file.name + '» не удалось прочитать как UTF-8.'); }
+      if (text.includes('\u0000')) throw new Error('Файл «' + file.name + '» содержит двоичные данные.');
+      return text;
+    })());
+    return fileTexts.get(file);
+  }
+  const fileMetadata = (file, index, count, importId) => ({
+    source_name:file.name, source_type:file.type || file.name.split('.').pop().toLowerCase(),
+    chunk_index:index+1, chunk_count:count, import_id:importId
+  });
+  const previewPre = $('payload-preview');
+  const preview = JsonViewer.create({pre:previewPre, heading:previewPre.previousElementSibling});
+  const payloadFeedback = $('payload-feedback');
+  const previewImportId = 'example-import-id';
+  let previewGeneration = 0, previewJson, n8nConfig, displayedPayloadScope;
+  async function copyJson(value, feedback) {
+    try {
+      await navigator.clipboard.writeText(value);
+      feedback.textContent = 'Скопировано.';
+      return true;
+    } catch (_) {
+      feedback.textContent = 'Не удалось скопировать в буфер обмена.';
+      return false;
+    }
+  }
+  function metadataValue(id) {
+    let value;
+    try { value = JSON.parse($(id).value); } catch (_) {}
+    if (!value || Array.isArray(value) || typeof value !== 'object') throw fieldError(id, 'Метаданные должны содержать корректный JSON-объект.');
+    return value;
+  }
+  async function syncPayloadPreview() {
+    const generation = ++previewGeneration;
+    const {config, errors, valid} = payloadValues();
+    for (const [name, input] of Object.entries(payloadFields)) {
+      $('payload-' + name + '-error').textContent = errors[name] || '';
+      input.setAttribute('aria-invalid', String(Boolean(errors[name])));
+    }
+    $('copy-n8n').disabled = $('copy-preview').disabled = !valid;
+    n8nConfig = valid ? 'Options:\nContent Payload Key = ' + config.content + '\nMetadata Payload Key = ' + config.metadata : '';
+    $('payload-n8n').textContent = n8nConfig || 'Исправьте имена полей.';
+    let text = 'Текст фрагмента документа…';
+    let metadata = {source_name:'example.txt', source_type:'text/plain', chunk_index:1, chunk_count:5, import_id:previewImportId};
+    if (valid) {
+      try {
+        const {length,overlap} = chunkSettings('new');
+        const file = !$('add-files').hidden && $('files').files[0];
+        if (file && file.size <= cfg.fileMaxBytes) {
+          const chunks = splitDocumentText(await fileText(file),length,overlap);
+          if (chunks.length) {
+            text = chunks[0];
+            metadata = fileMetadata(file,0,chunks.length,previewImportId);
+          }
+        } else if ($('add-files').hidden && $('new-text').value.trim()) {
+          const original = $('new-text').value;
+          const chunks = splitDocumentText(original,length,overlap);
+          text = chunks.length === 1 ? original : chunks[0];
+          metadata = metadataValue('new-metadata');
+          if (chunks.length > 1) metadata = {...metadata, document_id:'example-document-id', chunk_index:1, chunk_count:chunks.length};
+        }
+      } catch (_) { /* The write action reports invalid files and chunk settings. */ }
+    }
+    if (generation !== previewGeneration) return;
+    previewJson = valid ? JSON.stringify(RagPayload.build(text,metadata,config),null,2) : '';
+    preview.update(previewJson || 'Исправьте имена полей.');
+    const mixed = valid && observedPayloads.some(payload=>incompatiblePayload(payload,config));
+    payloadFeedback.textContent = mixed ? 'В коллекции есть записи с другой структурой Payload. Согласуйте ключи с настройками n8n.' : '';
+  }
+  function loadPayloadSettings() {
+    let scope;
+    try { scope = payloadScope(context()); } catch (_) {}
+    if (scope === displayedPayloadScope) return;
+    displayedPayloadScope = scope;
+    const config = payloadSettings.get(scope)?.current || defaultPayload;
+    for (const name of Object.keys(payloadFields)) payloadFields[name].value = config[name];
+    syncPayloadPreview();
+  }
+  function changePayloadSettings() {
+    const {config, valid} = payloadValues();
+    if (valid) { try { storePayload(context(),config); } catch (_) {} }
+    syncPayloadPreview();
+  }
+  for (const [name,input] of Object.entries(payloadFields)) {
+    input.value = input.placeholder = defaultPayload[name];
+    input.addEventListener('input',changePayloadSettings);
+    input.addEventListener('blur',()=>{input.value=input.value.trim();});
+  }
+  $('payload-defaults').onclick = () => {
+    for (const name of Object.keys(payloadFields)) payloadFields[name].value = defaultPayload[name];
+    changePayloadSettings();
+  };
+  $('copy-preview').onclick = () => copyJson(previewJson,payloadFeedback);
+  $('copy-n8n').onclick = () => copyJson(n8nConfig,payloadFeedback);
+  document.addEventListener('rag:collection-selected',loadPayloadSettings);
+  document.addEventListener('rag:add-source',syncPayloadPreview);
+  document.addEventListener('input',event=>{
+    if (['new-text','new-metadata','new-chunk','new-overlap','new-batch'].some(id=>event.target === $(id))) syncPayloadPreview();
+  });
+  $('files').addEventListener('change',syncPayloadPreview);
+  $('clear-files').addEventListener('click',syncPayloadPreview);
   function chunkSettings(operation){
     const length=integer(operation+'-chunk','Длина фрагмента'), batchSize=integer(operation+'-batch','Фрагментов за запрос');
     const overlapField=operation+'-overlap', overlap=$(overlapField).valueAsNumber;
@@ -415,6 +577,7 @@
     return result;
   }
   async function uploadFiles() {
+    const config = requirePayloadConfig();
     const {length,overlap,batchSize}=chunkSettings('new');
     const files = Array.from($('files').files);
     if (!files.length) throw new Error('Выберите файлы для загрузки.');
@@ -425,15 +588,13 @@
       const extension = file.name.split('.').pop().toLowerCase();
       if (!cfg.fileExtensions.includes(extension)) throw new Error('Файл «' + file.name + '»: неподдерживаемый формат. Выберите текстовый файл из списка.');
       if (file.size > cfg.fileMaxBytes) throw new Error('Файл «' + file.name + '» превышает ' + cfg.fileMaxBytes / 1024 + ' КБ.');
-      let text;
-      try { text = new TextDecoder('utf-8', {fatal:true}).decode(await file.arrayBuffer()); }
-      catch (_) { throw new Error('Файл «' + file.name + '» не удалось прочитать как UTF-8. Сохраните его в кодировке UTF-8.'); }
-      if (text.includes('\u0000')) throw new Error('Файл «' + file.name + '» содержит двоичные данные. Выберите текстовый файл UTF-8.');
-      const chunks = splitDocumentText(text,length,overlap);
+      const chunks = splitDocumentText(await fileText(file),length,overlap);
       if (!chunks.length) throw new Error('Файл «' + file.name + '» пуст или содержит только пробелы.');
       prepared.push({file, chunks});
     }
-    const ctx = context(), vector = await collectionVector(ctx,'new-document-vector'), importId = crypto.randomUUID(), points = [];
+    const ctx = context();
+    if (!await confirmPayloadLayout(ctx,config)) return status('Импорт отменён.');
+    const vector = await collectionVector(ctx,'new-document-vector'), importId = crypto.randomUUID(), points = [];
     const total = prepared.reduce((sum, entry) => sum + entry.chunks.length, 0);
     try {
       for (const {file, chunks} of prepared) {
@@ -442,7 +603,7 @@
         });
         chunks.forEach((text, index) => points.push({
           id:crypto.randomUUID(), vector:vector.name ? {[vector.name]:embeddings[index]} : embeddings[index],
-          payload:{source_name:file.name, source_type:file.type || file.name.split('.').pop().toLowerCase(), chunk_index:index + 1, chunk_count:chunks.length, import_id:importId, [cfg.textField]:text}
+          payload:RagPayload.build(text,fileMetadata(file,index,chunks.length,importId),config)
         }));
       }
     } catch (error) { error.message += ' Фрагменты не записаны в Qdrant.'; throw error; }
@@ -450,57 +611,114 @@
     status('Сохранение в коллекцию «' + ctx.collection + '»: ' + total + ' фрагментов.');
     try { await qdrant(ctx, '/points?wait=true', 'PUT', {points}); }
     catch (error) { throw new Error(error.message + ' Проверьте коллекцию перед повторной загрузкой. ID импорта: ' + importId + '.'); }
-    $('files').value = ''; showFiles();
+    storePayload(ctx,config,true);
+    $('files').value = ''; showFiles(); syncPayloadPreview();
     await refreshAfterMutation(ctx, 'Загружено в «' + ctx.collection + '»: файлов ' + files.length + ', фрагментов ' + total + '. ID импорта: ' + importId + '.');
   }
   $('upload').addEventListener('click', () => run('Чтение файлов…', uploadFiles, cfg.fileUploadTimeoutMs, $('upload')));
 
-  async function read(ctx, id, withVector=false) {
-    const points = await qdrant(ctx, '/points', 'POST', {ids:[id], with_payload:true, with_vector:withVector});
+  async function read(ctx, id, withVector=false, signal, shardKey) {
+    const points = await qdrant(ctx, '/points', 'POST', {ids:[id], with_payload:true, with_vector:withVector, ...(shardKey == null ? {} : {shard_key:shardKey})},signal);
     if (!Array.isArray(points)) throw new Error('Qdrant вернул неожиданный ответ при чтении документа.');
     return points[0];
+  }
+  function createPointJson(point, ctx) {
+    const details=node('details'), heading=node('summary','Point JSON'), pre=node('pre');
+    const actions=node('div'), feedback=node('div');
+    details.className='debug-section rag-json-panel rag-point-json';
+    actions.className='actions';
+    feedback.className='rag-payload-message hint'; feedback.setAttribute('role','status');
+    details.append(heading,pre,actions,feedback);
+    const viewer=JsonViewer.create({pre,heading,arrayPreview:cfg.pointArrayPreview});
+    let full, pending, shown=false;
+    async function load(signal) {
+      if (full) return full;
+      if (!pending) pending=(async()=>{
+        const result=await read(ctx,point.id,true,signal || AbortSignal.timeout(cfg.timeoutMs),point.shard_key);
+        if (!result) throw Error('Точка больше не существует.');
+        return full={...point,...result,...(Object.hasOwn(point,'score') ? {score:point.score} : {})};
+      })().finally(()=>{pending=null;});
+      return pending;
+    }
+    async function show() {
+      if (shown) return;
+      feedback.textContent='Загрузка точки…';
+      retry.hidden=true;
+      try {
+        const result=await load();
+        if (!shown) viewer.update(JSON.stringify(result,null,2));
+        shown=true;
+        feedback.textContent='';
+      } catch (error) {
+        feedback.textContent='Не удалось загрузить точку. ' + error.message;
+        retry.hidden=false;
+      }
+    }
+    for (const [label,select] of [
+      ['Copy Point JSON',value=>value], ['Copy Payload JSON',value=>value.payload], ['Copy Vector',value=>value.vector]
+    ]) {
+      const copy=node('button',label);copy.type='button';
+      copy.onclick=async()=>{
+        try {
+          const value=select(await load());
+          if (value === undefined) throw Error('Qdrant не вернул это поле.');
+          await copyJson(JSON.stringify(value,null,2),feedback);
+        } catch (error) { feedback.textContent='Не удалось скопировать. ' + error.message; }
+      };
+      actions.append(copy);
+    }
+    const retry=node('button','Повторить загрузку');retry.type='button';retry.hidden=true;retry.onclick=show;actions.append(retry);
+    details.addEventListener('toggle',()=>{if(details.open && details.isConnected) show();});
+    viewer.update('');
+    return {details,load};
   }
   function loadPoint(point, full=false) {
     clearLookupResult();
     $('edit-document').hidden = false;
     $('id').value = point.id;
     const payload = point.payload || {};
-    $('text').value = typeof payload[cfg.textField] === 'string' ? payload[cfg.textField] : '';
-    const metadata = Object.fromEntries(Object.entries(payload).filter(([key]) => key !== cfg.textField));
+    const {text,metadata,kind} = normalizePayload(context(),payload);
+    $('text').value = text ?? '';
     $('metadata').value = JSON.stringify(metadata, null, 2);
+    $('payload-editor-warning').textContent = kind === 'unknown' ? 'Структура неизвестна. Исходный Payload доступен в режиме «Точка · JSON».' : '';
+    $('save-payload').disabled = $('update').disabled = kind === 'unknown';
+    $('delete-import').hidden = typeof metadata.import_id !== 'string' || !metadata.import_id;
     if(full){
       $('raw-point').value=JSON.stringify(point,null,2);
       $('payload-only').value=JSON.stringify(payload,null,2);
     }
   }
-  function renderPoints(host, points, empty) {
+  function renderPoints(host, points, empty, ctx) {
     host.replaceChildren();host.tabIndex=0;host.setAttribute('role','region');host.setAttribute('aria-label',host===$('records')?'Документы коллекции':'Результаты поиска');
     if (!points.length) { host.append(node('p', empty)); return; }
     points.forEach(point => {
       const article=node('article');article.className='rag-record';
       const head=node('div');head.className='rag-section-head';
-      const payload=point.payload||{},text=typeof payload[cfg.textField]==='string'?payload[cfg.textField]:'Текстовое поле отсутствует.';
-      const caption=node('span',(payload.source_name||'Документ')+(payload.chunk_index?' · фрагмент '+payload.chunk_index+'/'+payload.chunk_count:'')+(typeof point.score==='number'?' · score '+point.score.toFixed(4):''));
+      const {metadata,text} = normalizePayload(ctx,point.payload);
+      const fragment = Number.isSafeInteger(metadata.chunk_index) ? ' · фрагмент ' + metadata.chunk_index + (Number.isSafeInteger(metadata.chunk_count) ? '/' + metadata.chunk_count : '') : '';
+      const caption=node('span',(typeof metadata.source_name==='string'?metadata.source_name:'Документ')+fragment+(typeof point.score==='number'?' · score '+point.score.toFixed(4):''));
       const load=node('button','В редактор');load.type='button';load.className='small';
-      load.addEventListener('click',()=>{
-        if(busy)return;
-        loadPoint(point);window.RagConsole?.revealEditor();
+      const pointJson = createPointJson(point,ctx);
+      load.addEventListener('click',()=>run('Чтение точки…',async()=>{
+        const full=await pointJson.load(controller.signal);
+        if (!pointJson.details.isConnected) return;
+        loadPoint(full,true);window.RagConsole?.revealEditor();
         $('id').scrollIntoView({behavior:'smooth',block:'center'});$('text').focus({preventScroll:true});status('Документ '+point.id+' загружен в редактор.');
-      });
+      },cfg.timeoutMs,load));
       head.append(caption,load);
       const full=node('details');full.className='rag-record-text';
-      full.append(node('summary',text));
+      full.append(node('summary',text ?? 'Структура Payload неизвестна. Откройте Point JSON.'));
       const identity=node('span');identity.className='debug-summary-text';const key=node('span','ID: '),value=node('span',String(point.id));key.className='debug-field-name';value.className='debug-field-value';identity.append(key,value);head.prepend(identity);
-      const metadata=node('details'),heading=node('summary','Payload JSON'),pre=node('pre');metadata.className='debug-section rag-json-panel';
-      metadata.append(heading,pre);JsonViewer.create({pre,heading}).update(JSON.stringify(payload,null,2));
-      article.append(head,full,metadata);host.append(article);
+      article.append(head,full,pointJson.details);host.append(article);
     });
   }
   async function browse(ctx, offset, page = 0, restart = true, channel) {
     const requestPage = (path,body) => qdrant(ctx,path,'POST',body,controller?.signal,channel);
     const result = await requestPage('/points/scroll', {limit:cfg.pageSize, with_payload:true, with_vector:false, ...(offset === null ? {} : {offset})});
     if (!Array.isArray(result.points)) throw new Error('Qdrant вернул неожиданный список документов.');
-    renderPoints($('records'), result.points, 'Документов нет. Загрузите текстовый файл или создайте документ.');
+    observedPayloads = result.points.map(point=>point.payload);
+    syncPayloadPreview();
+    renderPoints($('records'), result.points, 'Документов нет. Загрузите текстовый файл или создайте документ.',ctx);
     if (restart) {
       documentOffsets = [null];
       documentTotal = null;
@@ -606,19 +824,19 @@
   $('id').addEventListener('keydown', event => { if(event.key==='Enter'){event.preventDefault();$('read').click();} });
   async function write(update) {
     const prefix=update?'':'new-', textField=prefix+'text', metadataField=prefix+'metadata';
-    const ctx = context(), text = $(textField).value;
+    const ctx = context(), config = update ? null : requirePayloadConfig(), text = $(textField).value;
     if (!text.trim()) throw fieldError(textField, 'Введите текст документа.');
     const operation=update?'edit':'new';
     const {length,overlap,batchSize}=chunkSettings(operation);
     const chunks=splitDocumentText(text,length,overlap);
-    let metadata;
-    try { metadata = JSON.parse($(metadataField).value); } catch (_) { throw fieldError(metadataField, 'Метаданные должны содержать корректный JSON-объект.'); }
-    if (!metadata || Array.isArray(metadata) || typeof metadata !== 'object') throw fieldError(metadataField, 'Метаданные должны быть JSON-объектом.');
-    if (Object.hasOwn(metadata, cfg.textField)) throw new Error('Поле «' + cfg.textField + '» зарезервировано для текста документа.');
+    const metadata = metadataValue(metadataField);
+    if (!update && !await confirmPayloadLayout(ctx,config)) return status('Создание отменено.');
     const id=update?pointId():(newDocumentId??=crypto.randomUUID());
     const existing = await read(ctx, id, update);
     if (update && !existing) throw new Error('Документ не найден. Для создания откройте вкладку «Добавить».');
     if (!update && existing) throw new Error('Документ с этим ID уже есть в коллекции. Откройте «Документы», чтобы проверить результат предыдущей попытки.');
+    const original = update && normalizePayload(ctx,existing.payload);
+    if (update && original.kind === 'unknown') throw Error('Структура Payload неизвестна. Используйте редактор «Точка · JSON».');
     if(update&&chunks.length>1&&!confirm('Сохранить первый фрагмент под прежним ID и добавить отдельных точек: '+(chunks.length-1)+'?')){
       status('Редактирование отменено.');
       return;
@@ -626,18 +844,57 @@
     const vector = await collectionVector(ctx,update?'edit-vector':'new-document-vector');
     if(vector.name&&existing?.vector&&Array.isArray(existing.vector)) throw Error('Qdrant вернул векторы точки без имён. Проверьте конфигурацию коллекции.');
     const embeddings=await embedBatches(chunks,vector,batchSize,operation+'-model');
-    const points=chunks.map((fragment,index)=>({
-      id:index===0?id:crypto.randomUUID(),
-      vector:vector.name?{...(index===0?existing?.vector:{}),[vector.name]:embeddings[index]}:embeddings[index],
-      payload:{...metadata,...(chunks.length>1?{document_id:id,chunk_index:index+1,chunk_count:chunks.length}:{}),[cfg.textField]:chunks.length===1?text:fragment}
-    }));
+    const points=chunks.map((fragment,index)=>{
+      const content = chunks.length===1 ? text : fragment;
+      const attributes = {...metadata,...(chunks.length>1?{document_id:id,chunk_index:index+1,chunk_count:chunks.length}:{})};
+      return {
+        id:index===0?id:crypto.randomUUID(),
+        vector:vector.name?{...(index===0?existing?.vector:{}),[vector.name]:embeddings[index]}:embeddings[index],
+        payload:update ? RagPayload.edit(original,content,attributes,cfg.textField) : RagPayload.build(content,attributes,config)
+      };
+    });
     await qdrant(ctx, '/points?wait=true', 'PUT', {points});
-    if (!update) clearCreateDocument();
+    if (!update) {storePayload(ctx,config,true);clearCreateDocument();syncPayloadPreview();}
     else loadPoint(points[0],true);
     await refreshAfterMutation(ctx, 'Документ ' + id + (update ? ' обновлён.' : ' создан.') + (points.length>1?' Фрагментов: '+points.length+'.':''));
   }
   on('create', 'Векторизация и создание документа…', () => write(false), cfg.fileUploadTimeoutMs);
   on('update', 'Векторизация и обновление документа…', () => write(true), cfg.fileUploadTimeoutMs);
+  on('save-payload', 'Сохранение Payload…', async()=>{
+    const ctx=context(), id=pointId(), text=$('text').value, metadata=metadataValue('metadata');
+    const point=await read(ctx,id);
+    if (!point) throw Error('Документ с этим ID не найден.');
+    const original=normalizePayload(ctx,point.payload);
+    const payload=RagPayload.edit(original,text,metadata,cfg.textField);
+    if (text !== original.text && !confirm('Сохранить изменённый текст с прежним вектором? Результаты поиска будут опираться на старый эмбеддинг.')) return status('Сохранение отменено.');
+    await qdrant(ctx,'/points/payload?wait=true','PUT',{points:[id],payload});
+    try {
+      if ($('id').value === String(id)) loadPoint(await read(ctx,id,true) || {...point,payload},true);
+    } finally { await refreshAfterMutation(ctx,'Payload сохранён. Вектор остался прежним.',false); }
+  });
+  on('delete-import', 'Проверка импорта…', async()=>{
+    const ctx=context(), id=pointId(), point=await read(ctx,id);
+    const metadata=normalizePayload(ctx,point?.payload).metadata;
+    if (typeof metadata.import_id !== 'string' || !metadata.import_id) throw Error('Импорт для этой точки не определён.');
+    const filter=RagPayload.metadataFilter('import_id',metadata.import_id,knownPayloads(ctx));
+    const shard=point.shard_key == null ? {} : {shard_key:point.shard_key};
+    const ids=[];
+    let offset;
+    do {
+      const page=await qdrant(ctx,'/points/scroll','POST',{filter,limit:cfg.pageSize,with_payload:true,with_vector:false,...shard,...(offset == null ? {} : {offset})});
+      if (!Array.isArray(page.points)) throw Error('Не удалось проверить состав импорта.');
+      for (const candidate of page.points) {
+        if (candidate.shard_key !== point.shard_key || normalizePayload(ctx,candidate.payload).metadata.import_id !== metadata.import_id) throw Error('Принадлежность точек импорту неоднозначна. Удалите нужные точки по ID.');
+        ids.push(candidate.id);
+      }
+      offset=page.next_page_offset;
+    } while (offset != null);
+    if (!ids.includes(id)) throw Error('Точка отсутствует среди записей импорта.');
+    if (!confirm('Удалить все точки импорта «' + metadata.import_id + '» (' + ids.length + ')? Действие нельзя отменить.')) return status('Удаление отменено.');
+    await qdrant(ctx,'/points/delete?wait=true','POST',{points:ids,...shard});
+    clearEditor();
+    await refreshAfterMutation(ctx,'Точки импорта удалены.');
+  });
   on('delete', 'Проверка документа…', async () => {
     const ctx = context(), id = pointId();
     if (!await read(ctx, id)) throw new Error('Документ с этим ID не найден.');
@@ -658,7 +915,7 @@
     const vector = await collectionVector(ctx,'search-vector'), [embedding] = await embedTexts([query],vector,{modelField:'search-model'});
     const result = await qdrant(ctx, '/points/query', 'POST', {query:embedding, limit, with_payload:true, with_vector:false, ...(vector.name ? {using:vector.name} : {})});
     if (!Array.isArray(result.points)) throw new Error('Qdrant вернул неожиданный результат поиска.');
-    renderPoints($('results'), result.points, 'По этому запросу документов не найдено.');
+    renderPoints($('results'), result.points, 'По этому запросу документов не найдено.',ctx);
     $('results').hidden=false;
     status('Поиск по всей коллекции «' + ctx.collection + '» завершён. Найдено: ' + result.points.length + '.');
   });
@@ -685,5 +942,5 @@
     } catch(error) { if(generation!==window.RagConsole?.epoch)return;window.RagConsole?.connectionFailed(); throw error; }
   }, cfg.timeoutMs, $('check-cluster'));
   const measureEmbedding = modelField => embedTexts(['test'],null,{modelField});
-  window.RagWorkbench = {get documentTotal() { return documentTotal; }, loadModels,refreshEmbeddingProviders,get signal() { return controller?.signal; }, cancel: () => controller?.abort(), run, context, qdrant, readPoint:read, loadPoint, browse, resetRecords, clearEditor, clearCreateDocument, persist, status, pointId, checkCluster, fetchCollections, qdrantProxy, operationValue, embeddingDefault, defaultVectorName:saved.vectorName, embeddingIdentity, measureEmbedding};
+  window.RagWorkbench = {get documentTotal() { return documentTotal; }, loadModels,refreshEmbeddingProviders,get signal() { return controller?.signal; }, cancel: () => controller?.abort(), run, context, qdrant, readPoint:read, loadPoint, browse, resetRecords, refreshAfterMutation, clearEditor, clearCreateDocument, persist, status, pointId, checkCluster, fetchCollections, qdrantProxy, operationValue, embeddingDefault, defaultVectorName:saved.vectorName, embeddingIdentity, measureEmbedding};
 })();

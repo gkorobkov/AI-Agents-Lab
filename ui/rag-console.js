@@ -432,26 +432,29 @@
     select(initial);
     return {controls,select};
   }
-  const addModes=modeTabs('Источник документа',[['text','Из текста',addText],['file','Из файла',addFiles]],addSource,key=>{addSource=key;remember();});
+  const addModes=modeTabs('Источник документа',[['text','Из текста',addText],['file','Из файла',addFiles]],addSource,key=>{addSource=key;remember();document.dispatchEvent(new Event('rag:add-source'));});
   const lookupModes=modeTabs('Вид точки',[['text','Документ',editText],['json','Точка · JSON',raw]],lookupMode,key=>{lookupMode=key;remember();});
   panels.add.append(addModes.controls,addText,addFiles);
   editor.append(lookupModes.controls,editText,raw);
   panels.edit.append(editor);panels.points.append(existing[2]);panels.search.append(existing[3]);
   raw.append(field('Полная точка: id, vector, payload','raw-point','{}','textarea'),button('Записать точку JSON',()=>act('Запись точки…',async()=>{
-    const point=object('raw-point');
-    if(point.id===undefined||!point.vector)throw Error('Укажите id и vector.');
+    const {id,vector,payload,shard_key}=object('raw-point');
+    const point={id,vector,...(payload===undefined?{}:{payload})};
+    if(id===undefined||!vector)throw Error('Укажите id и vector.');
+    if(id!==api.pointId())throw Error('ID в JSON должен совпадать с ID выбранной точки.');
     if(!confirmAction('Записать точку '+point.id+'? Существующая точка с этим ID будет заменена.'))return;
-    await api.qdrant(api.context(),'/points?wait=true','PUT',{points:[point]});
-    api.loadPoint(point,true);api.resetRecords();
+    const ctx=api.context();
+    await api.qdrant(ctx,'/points?wait=true','PUT',{points:[point],...(shard_key==null?{}:{shard_key})});
+    api.loadPoint(point,true);
+    await api.refreshAfterMutation(ctx,'Точка сохранена.',false);
   })),field('Payload · полная замена без изменения вектора','payload-only','{}','textarea'),button('Заменить payload по ID',()=>act('Запись payload…',async()=>{
     const id=api.pointId(),payload=object('payload-only'),ctx=api.context();
     if(!confirmAction('Заменить весь payload точки '+id+'? Вектор останется прежним.'))return;
     await api.qdrant(ctx,'/points/payload?wait=true','PUT',{points:[id],payload});
-    api.resetRecords();
     try{
       const point=await api.readPoint(ctx,id,true);
       if(point)api.loadPoint(point,true);
-    }catch(error){throw Error('Payload сохранён. Не удалось обновить точку. '+error.message);}
+    } finally { await api.refreshAfterMutation(ctx,'Payload сохранён.',false); }
   })));
   $('workbench').replaceChildren(inventory,aliases,createForm,collection);old.remove();
   // Existing handlers retain this field as the selected collection context.
@@ -797,6 +800,7 @@
       settingsPanel.append(group);
     }
     host.prepend(settingsPanel);
+    if(operation==='new') settingsPanel.after($('payload-config'));
   }
   document.addEventListener('rag:embedding-dimension',event=>{measuredModels.set(event.detail.identity,event.detail.size);refreshSummaries();});
   refreshDocuments.addEventListener('click',()=>setTab('points'));
@@ -1070,7 +1074,7 @@
     const value=selectedValues[input.id];if(typeof value==='string'&&[...input.options].some(option=>option.value===value))input.value=value;
     input.addEventListener('change',()=>{selectedValues[input.id]=input.value;try{sessionStorage.setItem(selectSlot,JSON.stringify(selectedValues));}catch(_){}});
   }
-  for(const id of ['delete','clear-files']){const b=$(id);if(!b.querySelector('svg'))b.insertAdjacentHTML('afterbegin',trash);}
+  for(const id of ['delete','delete-import','clear-files']){const b=$(id);if(!b.querySelector('svg'))b.insertAdjacentHTML('afterbegin',trash);}
   window.RagConsole={
     get epoch(){return epoch;},
     connected:connectedTo,refresh,invalidate,refreshSummaries,transportChanged,
