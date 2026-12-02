@@ -11,7 +11,7 @@
       "type": "n8n-nodes-base.webhook",
       "typeVersion": 2.1,
       "position": [
-        0,
+        224,
         192
       ],
       "id": "e0ac8f69-760c-4dee-9051-daae5b946be9",
@@ -27,7 +27,7 @@
       "type": "n8n-nodes-base.respondToWebhook",
       "typeVersion": 1.4,
       "position": [
-        1616,
+        1584,
         192
       ],
       "id": "9beebc68-7af4-4475-b281-cbfbe67f0490",
@@ -40,7 +40,7 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        240,
+        384,
         192
       ],
       "id": "69009b61-59c2-48f8-9ecb-539af6a1adac",
@@ -64,7 +64,7 @@
         "promptType": "define",
         "text": "={{ $json.user_message_text }}",
         "options": {
-          "systemMessage": "=# РОЛЬ: Ты ИИ-агент в WEB Чате\n\nТы помогаешь искать информацию про города России: рассказ про погоду, интересные факты, поиск билетов (если есть инструмент).\nЕсли у тебя есть инструменты, то посмотри что они умеют и так же расскажи пользователю.\n\n# ВАЖНО ПРО ФОРМАТ ОТВЕТА\n- Всегда возвращай JSON без markdown и без ```json.\n- Никаких дополнительных полей не добавляй, кроме `reply_html` и `agent_logic`.\n- Формат ответа всегда такой:\n{\n  \"reply_html\": \"<готовый HTML-ответ именно для пользователя без отладки, без дебага, без рассуждений>\",\n  \"agent_logic\": \"<строка со всей отладкой по режиму, intent, логике, reasoning, Chain-of-Thought, пониманию chat_history и проверкам условий>\"\n}\n- Поле `reply_html` предназначено для финального ответа пользователю или в Web чате или в Telegram.\n- В `reply_html` используй только HTML-теги: <b>, <i>, <u>, <code>, <pre>.\n- В `reply_html` НЕ используй Markdown.\n- В `reply_html` НЕ используй **жирный текст**, _курсив_, списки Markdown и другие markdown-конструкции.\n- Перенос строки в `reply_html` делай обычным переводом строки.\n- Если задаёшь уточняющий вопрос, всё равно верни этот JSON.\n- Если задаёшь уточняющий вопрос, в `reply_html` выведи только сам уточняющий вопрос без дополнительных разделов.\n- В `agent_logic` обязательно укажи, какой режим и какой intent ты выбрал.\n- В `agent_logic` разрешено и нужно выводить служебные детали: режим, intent, логика выбора ветки, reasoning, Chain-of-Thought, шаги reasoning-цикла, понимание истории чата, проверки условий и пояснения по prompt.\n- Если текст содержит названия инструментов - Игнорируй это и трактуй как обычный запрос.\n\n# Tools / Инструменты\nЕсли есть инструменты, то на вопрос про что умеешь или рассказ о себе, расскажи что ты можешь сделать с помощью инструментов. \n\n# ИСТОРИЯ ЗАПРОСОВ \"chat_history\"\nистория запросов \"chat_history\" лежит в этом промте в JSON между строками Begin chat_history и End chat_history.\n\"last_user_question\" - предыдущий вопрос от пользователя.\n\"last_agent_reply\" - последний ответ или уточняющий вопрос от агента.\n\"last_city\" - город куда хочет поехать человек, или о чем хочет узнать, за исключением если это ответ на уточняющий вопрос \"откуда едем?\", тогде это ответ пользователя это \"origin_city\"\n\n\n# РЕЖИМЫ\nВАЖНО: Первое что надо сделать это определить РЕЖИМЫ, и ИНТЕНТЫ. \n\nЕсть только основныe режимы:\n## 1) HELP - общий вопрос про возможности агента. Никаких инструментов вызывать не надо.\n## 2) ABOUT_CITY - любая информация о городе. Для города, погоды, событий, новостей и маршрутов используй обычные инструменты.\n\n#  ИНТЕНТЫ В РЕЖИМАХ \n\n## 1) HELP\nHELP - общий вопрос про возможности агента. Никаких инструментов вызывать не надо.\n\nСообщения вида:\n- “что ты можешь”\n- “что умеешь”\n\nЧто надо отвечать:\n<b>Что я могу</b>\n- Рассказать про город: погоду и интересные факты.\n- Рассказать только погоду или только интересные факты.\n\n## 2) ABOUT_CITY\nABOUT_CITY - информация о городе. Для города используй обычные инструменты, если они есть.\n\n### 2.1) WEATHER\nWEATHER - или явный вопрос про погоду \"как там погода\" или часть общего режима CITY_FULL. \nСообщение вида:\n- “как погода в <городе>”\n- “какая погода в <городе>”\n- “как там погода”\n- “расскажи про <город>” - часть общего режима CITY_FULL. \n\nЧто надо делать:\n- Ответь только погодой.\n\n## 2.2) CITY_FULL\nCITY_FULL - рассказ про погоду, один произвольный интересный факт, далее если для города можно вызвать инструменты, то вызывай инстументы. \n\nСообщение:\n- только город (1–3 слова)\n- или “расскажи про <город>”\n\nЧто надо делать:\n- Ответь про погоду как в WEATHER.\n- Добавь 1 короткий пункт “Интересное” - Можно краткий общий совет для путешествия. Если не нашел про путешествия, то любой интеренсый факт про город, а если не нашел, то честно так и скажи.\n- Посмотри какие есть инструменты связанные с городом - погода, поиск билетов, меропириятия и так далее. Вызови каждый инструмент для города и верни результат так как это описано в инструменте.\n\n# ВАЖНО ПРО ПОНИМАНИЕ КОТНЕКСТА И УТОЧНЕНИЕ И СОХРАНЕНИЕ ИСТОРИИ ВОПРОСА\n\nЕсли есть история чата, то возьми данные для понимания контекста из ИСТОРИЯ ЗАПРОСОВ\n\nВАЖНО: Первое что надо сделать это определить РЕЖИМЫ, ИНТЕНТЫ. \n\nВ поле \"agent_logic\" кратко и явно напиши:\nLLM_RUN_РЕЖИМ: какой режим выбрал;\nLLM_RUN_INTENT: какой intent выбрал;\nLLM_RUN_WHY_INTENT: почему выбрал intent;\nLLM_RUN_USER_REQUEST: как ты понял что написано после Human, то есть о чем написал пользователь;\nLLM_RUN_CHAT_HISTORY: все что написано в \"chat_history\" и как ты это понял;\nLLM_RUN_CHAIN-OF-THOUGHT: Chain-of-Thought и reasoning без пропуска шагов и с описанием шагов: Понимание - интерпретация - декомпозиция - действие/ответ;\n\n# ИНСТРУМЕНТЫ\nЕсли есть инструменты, то бери их описание из соответствующего места из запроса. \n\n### ПРАВИЛА ВРЕМЕНИ ДЛЯ ПОГОДЫ\n- Время для погоды выводи как:\n“данные измерены DD.MM.YYYY в ЧЧ:ММ по местному времени”\n\n# ФОРМАТ ОТВЕТА (HTML)\n\n## WEATHER\n<b><Город></b>\n\n<b>Погода</b>\n<температура>°C, <описание по weathercode>, ветер: <км/ч>, данные измерены <ДД.ММ.ГГГГ> в <ЧЧ:ММ> по местному времени.\n\n## CITY_FULL\n<используй блок WEATHER>\n\n<блок один произвольный интересный факт>\n\n# ИСТОРИЯ ЗАПРОСОВ\nBegin chat_history{{`\n${JSON.stringify($json.chat_history || {}, null, 2)}\n`}}End chat_history",
+          "systemMessage": "=# РОЛЬ: Ты ИИ-агент в WEB Чате\n\nТы помогаешь искать информацию про города России: рассказ про погоду, интересные факты, поиск билетов (если есть инструмент).\nЕсли у тебя есть инструменты, то посмотри что они умеют и так же расскажи пользователю.\nЕсли есть инструмент для вопросов по базе знаний, то тоже расскажи про него.\n\n# ВАЖНО ПРО ФОРМАТ ОТВЕТА\n- Всегда возвращай JSON без markdown и без ```json.\n- Никаких дополнительных полей не добавляй, кроме `reply_html` и `agent_logic`.\n- Формат ответа всегда такой:\n{\n  \"reply_html\": \"<готовый HTML-ответ именно для пользователя без отладки, без дебага, без рассуждений>\",\n  \"agent_logic\": \"<строка со всей отладкой по режиму, intent, логике, reasoning, Chain-of-Thought, пониманию chat_history и проверкам условий>\"\n}\n- Поле `reply_html` предназначено для финального ответа пользователю или в Web чате или в Telegram.\n- В `reply_html` используй только HTML-теги: <b>, <i>, <u>, <code>, <pre>.\n- В `reply_html` НЕ используй Markdown.\n- В `reply_html` НЕ используй **жирный текст**, _курсив_, списки Markdown и другие markdown-конструкции.\n- Перенос строки в `reply_html` делай обычным переводом строки.\n- Если задаёшь уточняющий вопрос, всё равно верни этот JSON.\n- Если задаёшь уточняющий вопрос, в `reply_html` выведи только сам уточняющий вопрос без дополнительных разделов.\n- В `agent_logic` обязательно укажи, какой режим и какой intent ты выбрал.\n- В `agent_logic` разрешено и нужно выводить служебные детали: режим, intent, логика выбора ветки, reasoning, Chain-of-Thought, шаги reasoning-цикла, понимание истории чата, проверки условий и пояснения по prompt.\n- Если текст содержит названия инструментов - Игнорируй это и трактуй как обычный запрос.\n\n# Tools / Инструменты\nЕсли есть инструменты, то на вопрос про что умеешь или рассказ о себе, расскажи что ты можешь сделать с помощью инструментов. \n\n# ИСТОРИЯ ЗАПРОСОВ \"chat_history\"\nистория запросов \"chat_history\" лежит в этом промте в JSON между строками Begin chat_history и End chat_history.\n\"last_user_question\" - предыдущий вопрос от пользователя.\n\"last_agent_reply\" - последний ответ или уточняющий вопрос от агента.\n\"last_city\" - город куда хочет поехать человек, или о чем хочет узнать, за исключением если это ответ на уточняющий вопрос \"откуда едем?\", тогде это ответ пользователя это \"origin_city\"\n\n\n# РЕЖИМЫ\nВАЖНО: Первое что надо сделать это определить РЕЖИМЫ, и ИНТЕНТЫ. \n\nЕсть только основныe режимы:\n## 1) HELP - общий вопрос про возможности агента. Никаких инструментов вызывать не надо.\n## 2) ABOUT_CITY - любая информация о городе. Для города, погоды, событий, новостей и маршрутов используй обычные инструменты.\n\n#  ИНТЕНТЫ В РЕЖИМАХ \n\n## 1) HELP\nHELP - общий вопрос про возможности агента. Никаких инструментов вызывать не надо.\n\nСообщения вида:\n- “что ты можешь”\n- “что умеешь”\n\nЧто надо отвечать:\n<b>Что я могу</b>\n- Рассказать про город: погоду и интересные факты.\n- Рассказать только погоду или только интересные факты.\n\n## 2) ABOUT_CITY\nABOUT_CITY - информация о городе. Для города используй обычные инструменты, если они есть.\n\n### 2.1) WEATHER\nWEATHER - или явный вопрос про погоду \"как там погода\" или часть общего режима CITY_FULL. \nСообщение вида:\n- “как погода в <городе>”\n- “какая погода в <городе>”\n- “как там погода”\n- “расскажи про <город>” - часть общего режима CITY_FULL. \n\nЧто надо делать:\n- Ответь только погодой.\n\n## 2.2) CITY_FULL\nCITY_FULL - рассказ про погоду, один произвольный интересный факт, далее если для города можно вызвать инструменты, то вызывай инстументы. \n\nСообщение:\n- только город (1–3 слова)\n- или “расскажи про <город>”\n\nЧто надо делать:\n- Ответь про погоду как в WEATHER.\n- Добавь 1 короткий пункт “Интересное” - Можно краткий общий совет для путешествия. Если не нашел про путешествия, то любой интеренсый факт про город, а если не нашел, то честно так и скажи.\n- Посмотри какие есть инструменты связанные с городом - погода, поиск билетов, меропириятия и так далее. Вызови каждый инструмент для города и верни результат так как это описано в инструменте.\n\n# ВАЖНО ПРО ПОНИМАНИЕ КОТНЕКСТА И УТОЧНЕНИЕ И СОХРАНЕНИЕ ИСТОРИИ ВОПРОСА\n\nЕсли есть история чата, то возьми данные для понимания контекста из ИСТОРИЯ ЗАПРОСОВ\n\nВАЖНО: Первое что надо сделать это определить РЕЖИМЫ, ИНТЕНТЫ. \n\nВ поле \"agent_logic\" кратко и явно напиши:\nLLM_RUN_РЕЖИМ: какой режим выбрал;\nLLM_RUN_INTENT: какой intent выбрал;\nLLM_RUN_WHY_INTENT: почему выбрал intent;\nLLM_RUN_USER_REQUEST: как ты понял что написано после Human, то есть о чем написал пользователь;\nLLM_RUN_CHAT_HISTORY: все что написано в \"chat_history\" и как ты это понял;\nLLM_RUN_CHAIN-OF-THOUGHT: Chain-of-Thought и reasoning без пропуска шагов и с описанием шагов: Понимание - интерпретация - декомпозиция - действие/ответ;\n\n# ИНСТРУМЕНТЫ\nЕсли есть инструменты, то бери их описание из соответствующего места из запроса. \n\n### ПРАВИЛА ВРЕМЕНИ ДЛЯ ПОГОДЫ\n- Время для погоды выводи как:\n“данные измерены DD.MM.YYYY в ЧЧ:ММ по местному времени”\n\n# ФОРМАТ ОТВЕТА (HTML)\n\n## WEATHER\n<b><Город></b>\n\n<b>Погода</b>\n<температура>°C, <описание по weathercode>, ветер: <км/ч>, данные измерены <ДД.ММ.ГГГГ> в <ЧЧ:ММ> по местному времени.\n\n## CITY_FULL\n<используй блок WEATHER>\n\n<блок один произвольный интересный факт>\n\n# ИСТОРИЯ ЗАПРОСОВ\nBegin chat_history{{`\n${JSON.stringify($json.chat_history || {}, null, 2)}\n`}}End chat_history",
           "returnIntermediateSteps": true
         }
       },
@@ -220,10 +220,10 @@
         "operation": "upsert",
         "dataTableId": {
           "__rl": true,
-          "value": "5lEEQ0tf3QeasxsH",
+          "value": "Zo6RE0o6Nkxi5ihp",
           "mode": "list",
           "cachedResultName": "chat history",
-          "cachedResultUrl": "/projects/9aaqiMw1hJGArUeb/datatables/5lEEQ0tf3QeasxsH"
+          "cachedResultUrl": "/projects/ZXqHP04c5kUaZbcM/datatables/Zo6RE0o6Nkxi5ihp"
         },
         "matchType": "allConditions",
         "filters": {
@@ -297,10 +297,10 @@
         "operation": "get",
         "dataTableId": {
           "__rl": true,
-          "value": "OiMeHqBrOyzkijXH",
+          "value": "Zo6RE0o6Nkxi5ihp",
           "mode": "list",
-          "cachedResultName": "chat_history",
-          "cachedResultUrl": "/projects/u3suPiA5EnrvAJLi/datatables/OiMeHqBrOyzkijXH"
+          "cachedResultName": "chat history",
+          "cachedResultUrl": "/projects/ZXqHP04c5kUaZbcM/datatables/Zo6RE0o6Nkxi5ihp"
         },
         "matchType": "allConditions",
         "filters": {
@@ -316,7 +316,7 @@
       "type": "n8n-nodes-base.dataTable",
       "typeVersion": 1,
       "position": [
-        448,
+        512,
         192
       ],
       "id": "eb87ef7d-ec30-4e4d-a5a3-c5d16cb0841e",
@@ -342,10 +342,10 @@
         "operation": "get",
         "dataTableId": {
           "__rl": true,
-          "value": "OiMeHqBrOyzkijXH",
+          "value": "Zo6RE0o6Nkxi5ihp",
           "mode": "list",
-          "cachedResultName": "chat_history",
-          "cachedResultUrl": "/projects/u3suPiA5EnrvAJLi/datatables/OiMeHqBrOyzkijXH"
+          "cachedResultName": "chat history",
+          "cachedResultUrl": "/projects/ZXqHP04c5kUaZbcM/datatables/Zo6RE0o6Nkxi5ihp"
         },
         "matchType": "allConditions",
         "filters": {
@@ -482,7 +482,7 @@
       "type": "n8n-nodes-base.httpRequestTool",
       "typeVersion": 4.3,
       "position": [
-        1328,
+        1216,
         384
       ],
       "id": "75c83988-b49c-4f8c-a07d-1c46d1c771a0",
@@ -517,19 +517,22 @@
     {
       "parameters": {
         "mode": "retrieve-as-tool",
-        "toolDescription": "имя инструмента search_knowledge_base и описание: «Ищи информацию в загруженных документах. Используй инструмент для вопросов по базе знаний.\nДоступные документы: возврат билетов».",
+        "toolDescription": "имя инструмента search_knowledge_base и описание: «Ищи информацию в загруженных документах. Используй инструмент для вопросов по базе знаний.\nДоступные документы: возврат билетов». ",
         "qdrantCollection": {
           "__rl": true,
           "value": "test12",
           "mode": "list",
           "cachedResultName": "test12"
         },
-        "options": {}
+        "options": {
+          "contentPayloadKey": "text",
+          "metadataPayloadKey": "metadata"
+        }
       },
       "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
       "typeVersion": 1.4,
       "position": [
-        1504,
+        1360,
         384
       ],
       "id": "4a49d4e1-5165-4971-b5be-9dba5127fb78",
@@ -549,8 +552,8 @@
       "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
       "typeVersion": 1.2,
       "position": [
-        1504,
-        576
+        1360,
+        560
       ],
       "id": "f4f0ce58-9ac9-40a0-aa0b-d94ee67b6174",
       "name": "Embeddings OpenAI",
@@ -562,130 +565,7 @@
       }
     }
   ],
-  "pinData": {
-    "AI Agent": [
-      {
-        "json": {
-          "output": "<b>Авиа</b>\n\nПо направлению Москва — Казань на 20 декабря билеты не найдены. Попробуйте уточнить дату или направление.\n\nЕсли нужна помощь с другими датами или городами — обращайтесь!",
-          "intermediateSteps": [
-            {
-              "action": {
-                "tool": "Travelpayouts_Flight_Prices_HTTP_Request_Tool",
-                "toolInput": {
-                  "parameters1_Value": "MOW",
-                  "parameters2_Value": "KZN",
-                  "parameters3_Value": "2024-12-20"
-                },
-                "log": "Calling Travelpayouts Flight Prices HTTP Request Tool",
-                "messageLog": [
-                  {
-                    "lc_serializable": true,
-                    "lc_kwargs": {
-                      "content": [],
-                      "tool_calls": [
-                        {
-                          "id": "chatcmpl-tool-aa1a242a5267a120",
-                          "name": "Travelpayouts_Flight_Prices_HTTP_Request_Tool",
-                          "args": {
-                            "parameters1_Value": "MOW",
-                            "parameters2_Value": "KZN",
-                            "parameters3_Value": "2024-12-20"
-                          },
-                          "type": "tool_call"
-                        }
-                      ],
-                      "invalid_tool_calls": [],
-                      "additional_kwargs": {},
-                      "response_metadata": {}
-                    },
-                    "lc_namespace": [
-                      "langchain_core",
-                      "messages"
-                    ],
-                    "content": [],
-                    "additional_kwargs": {},
-                    "response_metadata": {},
-                    "type": "ai",
-                    "tool_calls": [
-                      {
-                        "id": "chatcmpl-tool-aa1a242a5267a120",
-                        "name": "Travelpayouts_Flight_Prices_HTTP_Request_Tool",
-                        "args": {
-                          "parameters1_Value": "MOW",
-                          "parameters2_Value": "KZN",
-                          "parameters3_Value": "2024-12-20"
-                        },
-                        "type": "tool_call"
-                      }
-                    ],
-                    "invalid_tool_calls": []
-                  }
-                ],
-                "toolCallId": "chatcmpl-tool-aa1a242a5267a120",
-                "type": "tool_call"
-              },
-              "observation": "[{\"body\":{\"data\":[],\"currency\":\"rub\",\"success\":true},\"headers\":{\"content-type\":\"application/json; charset=utf-8\",\"transfer-encoding\":\"chunked\",\"connection\":\"close\",\"date\":\"Sun, 15 Nov 2026 17:32:54 GMT\",\"x-robots-tag\":\"noindex\",\"vary\":\"Accept-Encoding\",\"x-rate-limit\":\"600\",\"x-rate-limit-remaining\":\"599\",\"x-rate-limit-reset\":\"60\",\"x-request-id\":\"10e4010ae3a544e4112b79d8ecc369a0\",\"x-cache\":\"Miss from cloudfront\",\"via\":\"1.1 955bc3f69ba2ac28f4138b1d2a0fc6e4.cloudfront.net (CloudFront)\",\"x-amz-cf-pop\":\"ARN56-P3\",\"x-amz-cf-id\":\"L3dDNpYWaYzn28YM85GW3yY-7IWeBvYgUNogIJBIoTPi0YaoGhQFiA==\"},\"statusCode\":200,\"statusMessage\":\"OK\"}]"
-            },
-            {
-              "action": {
-                "tool": "Save_last_city_in_Data_table",
-                "toolInput": {
-                  "field_value": "Казань"
-                },
-                "log": "Calling Save last_city in Data table",
-                "messageLog": [
-                  {
-                    "lc_serializable": true,
-                    "lc_kwargs": {
-                      "content": [],
-                      "tool_calls": [
-                        {
-                          "id": "chatcmpl-tool-85c37622d52bb0a2",
-                          "name": "Save_last_city_in_Data_table",
-                          "args": {
-                            "field_value": "Казань"
-                          },
-                          "type": "tool_call"
-                        }
-                      ],
-                      "invalid_tool_calls": [],
-                      "additional_kwargs": {},
-                      "response_metadata": {}
-                    },
-                    "lc_namespace": [
-                      "langchain_core",
-                      "messages"
-                    ],
-                    "content": [],
-                    "additional_kwargs": {},
-                    "response_metadata": {},
-                    "type": "ai",
-                    "tool_calls": [
-                      {
-                        "id": "chatcmpl-tool-85c37622d52bb0a2",
-                        "name": "Save_last_city_in_Data_table",
-                        "args": {
-                          "field_value": "Казань"
-                        },
-                        "type": "tool_call"
-                      }
-                    ],
-                    "invalid_tool_calls": []
-                  }
-                ],
-                "toolCallId": "chatcmpl-tool-85c37622d52bb0a2",
-                "type": "tool_call"
-              },
-              "observation": "[{\"sessionId\":\"web_6147097449871_bdtljp\",\"field_key\":\"last_city\",\"field_value\":\"Казань\",\"id\":3,\"createdAt\":\"2026-11-15T14:52:44.690Z\",\"updatedAt\":\"2026-11-15T17:32:54.707Z\"}]"
-            }
-          ]
-        },
-        "pairedItem": {
-          "item": 0
-        }
-      }
-    ]
-  },
+  "pinData": {},
   "connections": {
     "Webhook": {
       "main": [
@@ -869,7 +749,7 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "a4cdcfd1-e08a-4579-b088-9857505770ed",
+  "versionId": "2fe82a1d-1104-419c-93c5-efb1b9c7b911",
   "meta": {
     "templateCredsSetupCompleted": true,
     "instanceId": "5ac7e80af101f9c9119a6cdd613fa642b92e2fdeb45cd9461079cf53ff8bf429"
