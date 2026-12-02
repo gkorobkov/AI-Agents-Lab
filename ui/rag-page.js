@@ -8,7 +8,7 @@
   const $ = id => document.getElementById('rag-' + id);
   const node = (tag, text) => { const item = document.createElement(tag); if (text !== undefined) item.textContent = text; return item; };
   const fields = { provider:'provider', qdrantUrl:'qdrant-url', neuraldeepUrl:'neuraldeep-url', dimensions:'dimensions', collection:'collection', topK:'top-k' };
-  let saved = {}, busy = false, nextOffset = null, controller = null, recordsFilter = null, activeReceipt = null;
+  let saved = {}, busy = false, nextOffset = null, controller = null, activeReceipt = null;
   let documentPage = 0, documentOffsets = [null], documentTotal = null;
   const settingsSlot = 'ai_rag_settings:' + location.hostname;
   try { saved = JSON.parse(sessionStorage.getItem(settingsSlot) || localStorage.getItem('ai_rag_settings') || '{}'); } catch (_) {}
@@ -134,7 +134,7 @@
   }
   $('metadata').value = cfg.metadata;
   const status = (message, error = false) => {
-    if (!activeReceipt?.matches('#rag-collections-status, #rag-cluster-status')) {
+    if (!activeReceipt) {
       $('status').textContent = message; $('status').title = message; $('status').classList.toggle('error', error);
     }
     if (activeReceipt) { activeReceipt.textContent = message; activeReceipt.title = message; activeReceipt.dataset.state = error ? 'error' : busy ? 'loading' : 'done'; }
@@ -143,9 +143,9 @@
   function recordsNotice(message) {
     $('records-notice').textContent = $('records-notice').title = message;
   }
-  async function refreshAfterMutation(ctx, message, filter) {
+  async function refreshAfterMutation(ctx, message) {
     const warnings = [];
-    try { await browse(ctx, null, filter); } catch (error) { warnings.push('Список документов не обновлён: ' + error.message); }
+    try { await browse(ctx, null); } catch (error) { warnings.push('Список документов не обновлён: ' + error.message); }
     try { await window.RagConsole?.afterMutation(); } catch (error) { warnings.push('Статистика не обновлена: ' + error.message); }
     const result = message + (warnings.length ? ' Данные уже сохранены. ' + warnings.join(' ') + ' Нажмите «Обновить документы»; повторно загружать файл не нужно.' : ' Список документов и статистика обновлены.');
     if (!$('records-notice').textContent||warnings.length) recordsNotice(result);
@@ -169,7 +169,7 @@
   const fieldError = (id, message) => Object.assign(new Error(message), { fieldId:id });
   function clearFieldError(field) {
     if (!field?.hasAttribute('data-rag-invalid')) return;
-    field._helpAnimation?.cancel();
+    (field.closest('.model-picker') || field)._helpAnimation?.cancel();
     document.getElementById(field.id + '-error')?.remove();
     field.removeAttribute('data-rag-invalid');
     field.removeAttribute('aria-invalid');
@@ -177,9 +177,9 @@
     if (described.length) field.setAttribute('aria-describedby', described.join(' '));
     else field.removeAttribute('aria-describedby');
   }
-  function showFieldError(error, fallback) {
-    const field = error.fieldId ? $(error.fieldId) : fallback;
-    if (!field || field === document.body) return status(error.message, true);
+  function showFieldError(error, {scroll = true} = {}) {
+    const field = error.fieldId && $(error.fieldId);
+    if (!field) return status(error.message, true);
     clearFieldError(field);
     document.documentElement.style.setProperty('--error', parent.getComputedStyle(parent.document.documentElement).getPropertyValue('--error'));
     window.RagConsole?.revealField(field);
@@ -193,13 +193,15 @@
     field.setAttribute('aria-invalid', 'true');
     field.setAttribute('aria-describedby', [field.getAttribute('aria-describedby'), message.id].filter(Boolean).join(' '));
     status(error.message, true);
-    field.scrollIntoView({block:'nearest', behavior:'smooth'});
-    parent.appWorkspace?.highlightField(field, { error:true, scroll:false });
+    if (scroll) field.scrollIntoView({block:'nearest', behavior:'smooth'});
+    const picker = field.closest('.model-picker');
+    if (picker) field.focus({preventScroll:true});
+    parent.appWorkspace?.highlightField(picker || field, {error:true, scroll:false, focus:!picker});
   }
   document.addEventListener('input', event => clearFieldError(event.target));
   document.addEventListener('change', event => clearFieldError(event.target));
   function resetRecords() {
-    nextOffset = null; recordsFilter = null; documentPage = 0; documentOffsets = [null]; documentTotal = null;
+    nextOffset = null; documentPage = 0; documentOffsets = [null]; documentTotal = null;
     $('prev').hidden = $('next').hidden = true;
     recordsNotice('');
     $('records').replaceChildren(node('p', 'Документы ещё не загружены.'));
@@ -218,7 +220,11 @@
   }
   function clearEditor() { $('id').value=''; clearLookupResult(); }
   let newDocumentId;
-  function clearCreateDocument() { newDocumentId=undefined; $('new-text').value = ''; $('new-metadata').value = cfg.metadata; }
+  function clearCreateDocument() {
+    newDocumentId=undefined;
+    $('new-text').value = ''; $('new-metadata').value = cfg.metadata;
+    $('create-status').textContent = $('create-status').title = '';
+  }
   Object.values(fields).forEach(id => $(id).addEventListener('change', () => {
     persist();
     if (['qdrant-url', 'collection', 'neuraldeep-url'].includes(id)) {
@@ -445,7 +451,7 @@
     try { await qdrant(ctx, '/points?wait=true', 'PUT', {points}); }
     catch (error) { throw new Error(error.message + ' Проверьте коллекцию перед повторной загрузкой. ID импорта: ' + importId + '.'); }
     $('files').value = ''; showFiles();
-    await refreshAfterMutation(ctx, 'Загружено в «' + ctx.collection + '»: файлов ' + files.length + ', фрагментов ' + total + '. ID импорта: ' + importId + '.', {must:[{key:'import_id',match:{value:importId}}]});
+    await refreshAfterMutation(ctx, 'Загружено в «' + ctx.collection + '»: файлов ' + files.length + ', фрагментов ' + total + '. ID импорта: ' + importId + '.');
   }
   $('upload').addEventListener('click', () => run('Чтение файлов…', uploadFiles, cfg.fileUploadTimeoutMs, $('upload')));
 
@@ -490,20 +496,19 @@
       article.append(head,full,metadata);host.append(article);
     });
   }
-  async function browse(ctx, offset, filter = offset === null ? null : recordsFilter, page = 0, restart = true, channel) {
+  async function browse(ctx, offset, page = 0, restart = true, channel) {
     const requestPage = (path,body) => qdrant(ctx,path,'POST',body,controller?.signal,channel);
-    const result = await requestPage('/points/scroll', {limit:cfg.pageSize, with_payload:true, with_vector:false, ...(filter ? {filter} : {}), ...(offset === null ? {} : {offset})});
+    const result = await requestPage('/points/scroll', {limit:cfg.pageSize, with_payload:true, with_vector:false, ...(offset === null ? {} : {offset})});
     if (!Array.isArray(result.points)) throw new Error('Qdrant вернул неожиданный список документов.');
     renderPoints($('records'), result.points, 'Документов нет. Загрузите текстовый файл или создайте документ.');
-    recordsFilter = filter;
     if (restart) {
       documentOffsets = [null];
       documentTotal = null;
       try {
-        const result = await requestPage('/points/count', {exact:true, ...(filter ? {filter} : {})});
+        const result = await requestPage('/points/count', {exact:true});
         if (Number.isSafeInteger(result.count)) {
           documentTotal = result.count;
-          if (!filter) document.dispatchEvent(new CustomEvent('rag:document-count',{detail:{collection:ctx.collection,count:documentTotal}}));
+          document.dispatchEvent(new CustomEvent('rag:document-count',{detail:{collection:ctx.collection,count:documentTotal}}));
         }
       } catch (_) { /* Cursor navigation still works if the total is unavailable. */ }
     }
@@ -514,8 +519,7 @@
     $('next').hidden = nextOffset === null;
     const first = page * cfg.pageSize + 1;
     const totalPages = documentTotal === null ? '' : ' из ' + Math.max(page+1,Math.ceil(documentTotal/cfg.pageSize),1);
-    const scope = filter ? 'Документы последней записи.' : 'Документы коллекции.';
-    recordsNotice(scope + ' Страница ' + (page+1) + totalPages + '. ' +
+    recordsNotice('Страница ' + (page+1) + totalPages + '. ' +
       (result.points.length ? 'На странице: с ' + first + ' по ' + (first+result.points.length-1) + '.' : 'На странице нет документов.'));
     return result.points.length;
   }
@@ -525,10 +529,12 @@
     activeReceipt = null;
     if (trigger?.id === 'rag-connect' || trigger?.id === 'rag-check-cluster') {
       activeReceipt = $(trigger.id === 'rag-connect' ? 'collections-status' : 'cluster-status');
+    }
+    if (!activeReceipt && trigger?.dataset.ragStatus) activeReceipt=$(trigger.dataset.ragStatus);
+    if (activeReceipt) {
       $('status').textContent = '';
       $('status').title = '';
     }
-    if (!activeReceipt && trigger?.dataset.ragStatus) activeReceipt=$(trigger.dataset.ragStatus);
     busy = true; $('workbench').disabled = true; $('workbench').setAttribute('aria-busy', 'true');
     const label=trigger?.getAttribute('aria-label')||trigger?.title||trigger?.textContent.trim()||message.replace(/…$/,'');
     const short={ 'rag-create':'Создать', 'rag-read':'По ID', 'rag-update':'Сохран.', 'rag-upload':'Импорт', 'rag-search':'Поиск', 'rag-connect':'Список', 'rag-browse':'Обновить' }[trigger?.id];
@@ -542,11 +548,7 @@
     finally { clearTimeout(timeout); busy = false; $('workbench').disabled = false; $('workbench').removeAttribute('aria-busy'); controller = null; activeOperation=undefined; }
     if(generation!==window.RagConsole?.epoch){activeReceipt=null;return false;}
     if (failure) {
-      if (activeReceipt) { activeReceipt.textContent = failure.message; activeReceipt.dataset.state = 'error'; }
-      if (activeReceipt?.matches('#rag-collections-status, #rag-cluster-status')) {
-        if (failure.fieldId) showFieldError(failure, trigger);
-        status(failure.message, true);
-      } else showFieldError(failure, null);
+      showFieldError(failure, {scroll:trigger?.id !== 'rag-create'});
       if (failure.proxyInput && !failure.proxyInput.checked) {
         window.RagConsole?.revealField(failure.proxyInput);
         parent.appWorkspace?.highlightField(failure.proxyInput.closest('label'), {focus:false});
@@ -577,7 +579,7 @@
       $('collections').replaceChildren(...result.collections.map(item => { const option = node('option'); option.value = item.name; return option; }));
       await window.RagConsole?.connected(ctx, result, channel);
       if(generation!==window.RagConsole?.epoch)return;
-      status('Найдено Коллекций: ' + result.collections.length + '.');
+      status('');
     } catch (error) {
       if(generation!==window.RagConsole?.epoch)return;
       window.RagConsole?.connectionFailed();
@@ -632,7 +634,7 @@
     await qdrant(ctx, '/points?wait=true', 'PUT', {points});
     if (!update) clearCreateDocument();
     else loadPoint(points[0],true);
-    await refreshAfterMutation(ctx, 'Документ ' + id + (update ? ' обновлён.' : ' создан.') + (points.length>1?' Фрагментов: '+points.length+'.':''), {must:[{has_id:points.map(point=>point.id)}]});
+    await refreshAfterMutation(ctx, 'Документ ' + id + (update ? ' обновлён.' : ' создан.') + (points.length>1?' Фрагментов: '+points.length+'.':''));
   }
   on('create', 'Векторизация и создание документа…', () => write(false), cfg.fileUploadTimeoutMs);
   on('update', 'Векторизация и обновление документа…', () => write(true), cfg.fileUploadTimeoutMs);
@@ -641,11 +643,11 @@
     if (!await read(ctx, id)) throw new Error('Документ с этим ID не найден.');
     if (!confirm('Удалить документ ' + id + ' из коллекции «' + ctx.collection + '»? Действие нельзя отменить.')) { status('Удаление отменено.'); return; }
     await qdrant(ctx, '/points/delete?wait=true', 'POST', {points:[id]});
-    clearEditor(); await refreshAfterMutation(ctx, 'Документ ' + id + ' удалён из коллекции «' + ctx.collection + '».', null);
+    clearEditor(); await refreshAfterMutation(ctx, 'Документ ' + id + ' удалён из коллекции «' + ctx.collection + '».');
   });
   on('browse', 'Загрузка документов…', async () => { const count = await browse(context(), null); status('Загружено документов: ' + count + '.'); });
   async function navigateDocuments(page) {
-    await browse(context(), documentOffsets[page], recordsFilter, page, false);
+    await browse(context(), documentOffsets[page], page, false);
     status('Загружена страница ' + (page+1) + '.');
   }
   on('next', 'Загрузка следующей страницы…', () => navigateDocuments(documentPage+1));
@@ -683,5 +685,5 @@
     } catch(error) { if(generation!==window.RagConsole?.epoch)return;window.RagConsole?.connectionFailed(); throw error; }
   }, cfg.timeoutMs, $('check-cluster'));
   const measureEmbedding = modelField => embedTexts(['test'],null,{modelField});
-  window.RagWorkbench = {loadModels,refreshEmbeddingProviders,get signal() { return controller?.signal; }, cancel: () => controller?.abort(), run, context, qdrant, readPoint:read, loadPoint, browse, resetRecords, clearEditor, clearCreateDocument, persist, status, pointId, checkCluster, fetchCollections, qdrantProxy, operationValue, embeddingDefault, defaultVectorName:saved.vectorName, embeddingIdentity, measureEmbedding};
+  window.RagWorkbench = {get documentTotal() { return documentTotal; }, loadModels,refreshEmbeddingProviders,get signal() { return controller?.signal; }, cancel: () => controller?.abort(), run, context, qdrant, readPoint:read, loadPoint, browse, resetRecords, clearEditor, clearCreateDocument, persist, status, pointId, checkCluster, fetchCollections, qdrantProxy, operationValue, embeddingDefault, defaultVectorName:saved.vectorName, embeddingIdentity, measureEmbedding};
 })();

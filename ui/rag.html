@@ -100,7 +100,8 @@
         <section id="rag-create-document" class="ym-hide-content">
           <label>Текст документа<textarea id="rag-new-text" rows="5" placeholder="Текст для базы знаний"></textarea></label>
           <label class="rag-optional-document">Метаданные JSON (необязательно)<textarea id="rag-new-metadata" class="code" rows="3" spellcheck="false"></textarea></label>
-          <div class="actions"><button id="rag-create" type="button" class="primary">Создать документ</button></div>
+          <div class="actions"><button id="rag-create" type="button" class="primary" data-rag-status="create-status" aria-describedby="rag-create-status">Создать документ</button></div>
+          <div id="rag-create-status" class="rag-action-status hint" role="status"></div>
         </section>
       </div>
     </fieldset>

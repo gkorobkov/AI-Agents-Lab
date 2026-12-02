@@ -6,6 +6,9 @@
 .model-picker-trigger:hover { background:var(--surface2,var(--tint)); }
 .model-picker-trigger:focus-visible { outline:2px solid var(--accent2,var(--cyan)); outline-offset:-2px; }
 .model-picker-trigger:disabled { opacity:.45; cursor:default; }
+.model-picker:has(> input[aria-invalid=true]) { border-radius:4px; outline:1px solid var(--error); outline-offset:-1px; }
+.model-picker:has(> input[aria-invalid=true]:focus-visible) { outline-width:2px; }
+.model-picker > input[aria-invalid=true] { border-color:var(--border); outline:none; box-shadow:none; }
 .model-picker-popup { position:fixed; z-index:3000; box-sizing:border-box; padding:4px; border:1px solid var(--border); border-radius:5px; background:var(--surface); color:var(--text); box-shadow:0 8px 24px rgba(0,0,0,.25); overflow:auto; overscroll-behavior:contain; font:12px/1.5 var(--font-ui,'Segoe UI',sans-serif); }
 .model-picker-popup[hidden] { display:none; }
 .model-picker-option { padding:6px 8px; border-radius:3px; overflow-wrap:anywhere; cursor:pointer; }

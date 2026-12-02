@@ -331,7 +331,8 @@
   const collectionStatus=el('span',undefined,'hint');collectionStatus.id='rag-collections-status';collectionStatus.setAttribute('role','status');
   const createButton=button('Добавить коллекцию',()=>setView('create'));
   createButton.dataset.view='create';createButton.setAttribute('role','tab');createButton.setAttribute('aria-controls','rag-create-form');
-  bar.insertBefore(collectionStatus,connection);
+  const collectionToolbar=el('div',undefined,'rag-collection-toolbar');
+  tabs.before(collectionToolbar);collectionToolbar.append(tabs,collectionStatus);
   const createForm=el('fieldset',undefined,'rag-create-form rag-form-panel');createForm.id='rag-create-form';createForm.hidden=true;
   createForm.append(el('h3','Новая коллекция'),field('Имя коллекции','new-collection'));
   const vectorMetrics=['Cosine','Dot','Euclid','Manhattan'];
@@ -392,27 +393,47 @@
   const editText=el('div'),raw=el('div');
   editText.id='rag-id-text';raw.id='rag-id-json';
   editText.append($('edit-document'));
-  function modeSwitch(label,options,initial,onChange){
-    const controls=el('div',undefined,'rag-mode-switch');
-    controls.setAttribute('role','group');controls.setAttribute('aria-label',label);
+  function modeTabs(label,options,initial,onChange){
+    const controls=el('div',undefined,'rag-console-tabs');
+    controls.setAttribute('role','tablist');controls.setAttribute('aria-label',label);
     const choices=options.map(([key,caption,section])=>{
       const control=button(caption,()=>select(key));
-      control.setAttribute('aria-controls',section.id);controls.append(control);
+      control.id=section.id+'-tab';
+      control.setAttribute('role','tab');control.setAttribute('aria-controls',section.id);
+      section.setAttribute('role','tabpanel');section.setAttribute('aria-labelledby',control.id);
+      controls.append(tabGroup(control));
       return {key,section,control};
     });
     function select(key){
       for(const choice of choices){
         const active=choice.key===key;
         choice.section.hidden=!active;
-        choice.control.setAttribute('aria-pressed',String(active));
+        choice.control.setAttribute('aria-selected',String(active));
+        choice.control.tabIndex=active?0:-1;
       }
       onChange(key);
     }
+    controls.addEventListener('keydown',event=>{
+      const index=choices.findIndex(choice=>choice.control===event.target);
+      if(index<0||event.altKey||event.ctrlKey||event.metaKey||event.shiftKey) return;
+      const last=choices.length-1;
+      let next;
+      switch(event.key){
+        case 'ArrowLeft': next=index===0?last:index-1;break;
+        case 'ArrowRight': next=index===last?0:index+1;break;
+        case 'Home': next=0;break;
+        case 'End': next=last;break;
+        default: return;
+      }
+      event.preventDefault();
+      select(choices[next].key);
+      choices[next].control.focus();
+    });
     select(initial);
     return {controls,select};
   }
-  const addModes=modeSwitch('Источник документа',[['text','Из текста',addText],['file','Из файла',addFiles]],addSource,key=>{addSource=key;remember();});
-  const lookupModes=modeSwitch('Вид точки',[['text','Документ',editText],['json','Точка · JSON',raw]],lookupMode,key=>{lookupMode=key;remember();});
+  const addModes=modeTabs('Источник документа',[['text','Из текста',addText],['file','Из файла',addFiles]],addSource,key=>{addSource=key;remember();});
+  const lookupModes=modeTabs('Вид точки',[['text','Документ',editText],['json','Точка · JSON',raw]],lookupMode,key=>{lookupMode=key;remember();});
   panels.add.append(addModes.controls,addText,addFiles);
   editor.append(lookupModes.controls,editText,raw);
   panels.edit.append(editor);panels.points.append(existing[2]);panels.search.append(existing[3]);
@@ -509,16 +530,13 @@
   vectorCreator.append(el('legend','Новый именованный вектор'),vectorCreateFields,vectorCreateHint,createVectorButton);
   vectorCreateFields.append(vectorNameField,vectorSizeField,vectorMetricField);
   const vectorShortcut=button('Создать вектор…',()=>{
+    if(vectorCreationBlock())return;
     const size=measuredModels.get(api.embeddingIdentity('new-model'));
-    if(vectorCreationBlock()){
-      if(size&&!$('new-collection').value.trim())$('dimensions').value=size;
-      setView('create');$('new-collection').focus();
-      return;
-    }
     if(size&&!vectorSizeInput.value)vectorSizeInput.value=size;
     returnToNewDocument=true;setTab('config');vectorNameInput.focus();
   });
   vectorShortcut.classList.add('rag-vector-shortcut');
+  vectorShortcut.hidden=true;
   function vectorCreationBlock(){
     if(Object.hasOwn(denseVectors(),''))return 'В коллекции безымянный вектор. Создайте новую коллекцию с именованным вектором.';
     const version=qdrantVersion?.match(/^v?(\d+)\.(\d+)/i);
@@ -531,8 +549,8 @@
     const reason=vectorCreationBlock();
     vectorCreator.disabled=Boolean(reason);
     vectorCreateHint.textContent=vectorCreateHint.title=reason||'Qdrant 1.18+ · Размерность должна совпадать с выходом модели.';
-    vectorShortcut.textContent=reason?'Новая коллекция…':'Создать вектор…';
-    vectorShortcut.title=reason||'Задать размерность и метрику нового вектора в параметрах коллекции.';
+    vectorShortcut.hidden=Boolean(reason);
+    vectorShortcut.title='Задать размерность и метрику нового вектора в параметрах коллекции.';
   }
   function syncOperationVectors(){
     const values=Object.entries(denseVectors()).filter(([,vector])=>Number.isInteger(vector?.size)&&!vector.multivector_config);
@@ -767,9 +785,9 @@
     if(action){
       const group=el('div',undefined,'rag-import-fields');
       for(const [key,title,initial,min,description] of [
-        ['chunk','Длина фрагмента, символов',cfg.fileChunkChars,1,'Максимальное число символов в одном фрагменте.'],
-        ['overlap','Перекрытие, символов',cfg.fileChunkOverlap,0,'Число символов, общих для соседних фрагментов. Перекрытие должно быть меньше длины фрагмента.'],
-        ['batch','Фрагментов за запрос',cfg.fileEmbeddingBatchSize,1,'Число фрагментов, отправляемых в одном запросе к модели.']
+        ['chunk','Длина фрагмента, символов',cfg.fileChunkChars,1,'Максимальная длина фрагмента текста или файла. Каждый фрагмент получает свой вектор и сохраняется отдельной точкой. Например, при длине 2000 и перекрытии 0 текст из 2500 символов даст две точки.'],
+        ['overlap','Перекрытие, символов',cfg.fileChunkOverlap,0,'Столько символов из конца фрагмента повторяется в начале следующего, чтобы сохранить контекст на границе. Например, при длине 2000 и перекрытии 200 следующий фрагмент начнётся с символа 1801. Для одного фрагмента параметр ничего не меняет.'],
+        ['batch','Фрагментов за запрос',cfg.fileEmbeddingBatchSize,1,'Сколько фрагментов отправлять модели за один запрос. Например, 5 фрагментов при значении 2 уйдут тремя запросами: 2, 2 и 1. Размер фрагментов и число точек в коллекции от этого не меняются.']
       ]){
         const id=operation+'-'+key,label=field('',id,api.operationValue(id,initial)),input=label.lastElementChild;
         const caption=el('span',title,'rag-field-caption');label.prepend(caption);helpControl(caption,title,description,label);
@@ -786,7 +804,7 @@
     if (name===current) documentCount.textContent='Документы ('+count+')';
   });
   function refreshSummaries(){
-    documentCount.textContent='Документы ('+(details.get(current)?.points_count??'…')+')';
+    documentCount.textContent='Документы ('+(api.documentTotal??details.get(current)?.points_count??'…')+')';
     for(const [modelField,value] of dimensionDisplays){
       const identity=api.embeddingIdentity(modelField);
       if(value.dataset.identity===identity&&value.dataset.state==='loading'&&!measuredModels.has(identity))continue;
@@ -851,7 +869,7 @@
     syncOperationVectors();syncVectorCreation();
     refreshSummaries();
   }
-  async function openCollection(name,channel,nextTab=tab){snapshotController?.abort();if(current!==name){$('patch').value='{}';api.clearCreateDocument();for(const input of operationVectors)input.selectedIndex=-1;vectorNameInput.value='';vectorSizeInput.value='';returnToNewDocument=false;}current=name;title.textContent='Коллекция · '+name;stats.replaceChildren();configData.replaceChildren();indexList.replaceChildren();snapshotList.replaceChildren();$('snapshot-file').value='';$('collection').value=name;api.persist();api.clearEditor();api.resetRecords();setView('collection');renderInventory();await inspect(channel,channel?details.get(name):undefined);setTab(nextTab);await api.browse(api.context(),null,null,0,true,channel);}
+  async function openCollection(name,channel,nextTab=tab){snapshotController?.abort();if(current!==name){$('patch').value='{}';api.clearCreateDocument();for(const input of operationVectors)input.selectedIndex=-1;vectorNameInput.value='';vectorSizeInput.value='';returnToNewDocument=false;}current=name;title.textContent='Коллекция · '+name;stats.replaceChildren();configData.replaceChildren();indexList.replaceChildren();snapshotList.replaceChildren();$('snapshot-file').value='';$('collection').value=name;api.persist();api.clearEditor();api.resetRecords();setView('collection');renderInventory();await inspect(channel,channel?details.get(name):undefined);setTab(nextTab);await api.browse(api.context(),null,0,true,channel);}
   async function openCollectionSettings(name,sectionId){
     const opened=await act('Открытие настроек коллекции…',async()=>{
       if(name!==current) await openCollection(name,undefined,sectionId);
@@ -924,7 +942,7 @@
     createForm.disabled=aliasFields.disabled=filter.disabled=!connected;
     clearFilter.disabled=!connected||!filter.value;
     refreshDocuments.disabled=!connected||!current;
-    documentCount.textContent='Документы ('+(details.get(current)?.points_count??'…')+')';
+    documentCount.textContent='Документы ('+(api.documentTotal??details.get(current)?.points_count??'…')+')';
     for(const panel of Object.values(panels)) panel.inert=!connected;
     inventoryBody.replaceChildren();
     if (!collectionsLoaded) {

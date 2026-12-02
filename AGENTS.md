@@ -61,11 +61,13 @@ Match the existing inline HTML/CSS/JavaScript style in `ui/index.html`: two-spac
 
 - Record each user-approved UI rule here and state in the handoff how it was interpreted and what was recorded.
 - All tabs use the same visual style across the UI, including their active and inactive states, unless the user explicitly requests an exception for a specific tab. If it is unclear whether a tab should follow the shared style or have a unique look, ask before changing it.
+- Reuse the shared tab component for any switch between sibling content panels, including nested groups such as «Из текста» and «Из файла» in RAG. Keep the same outline, active and inactive states, full click area, and keyboard navigation. Apply the same reuse principle to other controls that serve the same purpose.
 - Highlight the entire tab outline on hover. The frame, label, and internal gaps all activate the tab. Help, refresh, and log controls inside the outline keep their own actions.
 - Keep the RAG collection table compact and use one help control for the collection column and its filter. Place the labelled icon buttons for editing, snapshots, and deletion in the rightmost column. Deleting a collection requires the exact phrase `удалить <collection name>` in a confirmation dialog.
 - In RAG, inactive tabs use the original «Коллекции» style: a visible border on the top and sides, transparent background, and a shared bottom baseline. Apply the same outline to every inactive tab. The «Коллекции» refresh control belongs inside its tab outline. Keep the active tab's accent fill and underline.
 
 - Preserve the site's established styles for parameter/value pairs, JSON viewers, panels, tabs, dropdowns, buttons, and help popovers. Reuse existing components, CSS classes, typography, colors, spacing, and interaction patterns before adding a new style. Present the same kind of element consistently across pages; avoid page-specific visual variants without a functional reason.
+- Show RAG document creation errors next to «Создать документ» in a reserved, wrap-capable status area. Keep collection refresh feedback next to the cluster tabs and show the collection total in the «Коллекции (N)» tab.
 - Display metadata (IDs, status, model, counts, timing and similar parameters) as the standard labelled parameter/value pairs. Keep artifact hierarchy explicit: collection operations belong inside their collection, and sibling operations use the same tab style. A document-list tab starts with the list; creation/import actions belong in their own clearly named place.
 
 ## URL request visibility
