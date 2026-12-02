@@ -66,22 +66,31 @@ function childContext(parent, child, context, depth) {
     ? 'sparse' : context;
 }
 function appendArray(parent, node, options, context, append) {
-  const button = document.createElement('button');
-  button.type = 'button'; button.className = 'debug-array-toggle';
+  const first = document.createElement('button'), last = document.createElement('button');
+  for (const button of [first,last]) {
+    button.type = 'button'; button.className = 'debug-array-toggle';
+    button.onclick = () => {
+      expanded = !expanded;
+      render();
+      first.focus({preventScroll:button === first});
+    };
+  }
   let expanded = false;
   function render() {
     const {head, tail, hidden} = arrayWindow(node.children.length,options,expanded);
     parent.replaceChildren();
     const add = index=>append(parent,node.children[index],index);
-    for (let index=0; index<head; index++) add(index);
     const vector = context === 'vector' && !node.children.some(child=>child.type === '[');
     const captions = [arrayLabel(node,context), hidden ? '… скрыто ' + hidden : '', expanded ? (vector ? 'Свернуть вектор' : 'Свернуть массив') : (vector ? 'Показать весь вектор' : 'Показать весь массив')];
-    button.textContent = captions.filter(Boolean).join(' · ');
-    button.setAttribute('aria-expanded',String(expanded));
-    parent.append(button);
+    for (const button of [first,last]) {
+      button.textContent = captions.filter(Boolean).join(' · ');
+      button.setAttribute('aria-expanded',String(expanded));
+    }
+    parent.append(first);
+    for (let index=0; index<head; index++) add(index);
     for (let index=node.children.length-tail; index<node.children.length; index++) add(index);
+    if (expanded) parent.append(last);
   }
-  button.onclick = () => { expanded = !expanded; render(); button.focus({preventScroll:true}); };
   render();
 }
 function literal(token, isKey = false) {

@@ -624,9 +624,11 @@
   }
   function createPointJson(point, ctx) {
     const details=node('details'), heading=node('summary','Point JSON'), pre=node('pre');
-    const actions=node('div'), feedback=node('div');
+    const actions=node('div'), feedback=node('div'), copyActions=node('span'), copyFeedback=node('span');
     details.className='debug-section rag-json-panel rag-point-json';
     actions.className='actions';
+    copyActions.className='rag-point-copy-actions';
+    copyFeedback.className='rag-point-copy-feedback';copyFeedback.setAttribute('role','status');
     feedback.className='rag-payload-message hint'; feedback.setAttribute('role','status');
     details.append(heading,pre,actions,feedback);
     const viewer=JsonViewer.create({pre,heading,arrayPreview:cfg.pointArrayPreview});
@@ -654,23 +656,31 @@
         retry.hidden=false;
       }
     }
-    for (const [label,select] of [
-      ['Copy Point JSON',value=>value], ['Copy Payload JSON',value=>value.payload], ['Copy Vector',value=>value.vector]
+    for (const [label,getText] of [
+      ['Copy ID',()=>String(point.id)],
+      ['Copy Point JSON',async()=>JSON.stringify(await load(),null,2)],
+      ['Copy Payload JSON',async()=>JSON.stringify(full?.payload ?? point.payload ?? (await load()).payload,null,2)],
+      ['Copy Vector',async()=>JSON.stringify((await load()).vector,null,2)]
     ]) {
       const copy=node('button',label);copy.type='button';
       copy.onclick=async()=>{
+        copyFeedback.title='';
         try {
-          const value=select(await load());
-          if (value === undefined) throw Error('Qdrant не вернул это поле.');
-          await copyJson(JSON.stringify(value,null,2),feedback);
-        } catch (error) { feedback.textContent='Не удалось скопировать. ' + error.message; }
+          const text=await getText();
+          if (text === undefined) throw Error('Qdrant не вернул это поле.');
+          await copyJson(text,copyFeedback);
+        } catch (error) {
+          copyFeedback.textContent='Ошибка копирования';
+          copyFeedback.title=error.message;
+        }
       };
-      actions.append(copy);
+      copyActions.append(copy);
     }
+    copyActions.append(copyFeedback);
     const retry=node('button','Повторить загрузку');retry.type='button';retry.hidden=true;retry.onclick=show;actions.append(retry);
     details.addEventListener('toggle',()=>{if(details.open && details.isConnected) show();});
     viewer.update('');
-    return {details,load};
+    return {details,load,copyActions};
   }
   function loadPoint(point, full=false) {
     clearLookupResult();
@@ -705,10 +715,10 @@
         loadPoint(full,true);window.RagConsole?.revealEditor();
         $('id').scrollIntoView({behavior:'smooth',block:'center'});$('text').focus({preventScroll:true});status('Документ '+point.id+' загружен в редактор.');
       },cfg.timeoutMs,load));
-      head.append(caption,load);
       const full=node('details');full.className='rag-record-text';
       full.append(node('summary',text ?? 'Структура Payload неизвестна. Откройте Point JSON.'));
-      const identity=node('span');identity.className='debug-summary-text';const key=node('span','ID: '),value=node('span',String(point.id));key.className='debug-field-name';value.className='debug-field-value';identity.append(key,value);head.prepend(identity);
+      const identity=node('span');identity.className='debug-summary-text';const key=node('span','ID: '),value=node('span',String(point.id));key.className='debug-field-name';value.className='debug-field-value';identity.append(key,value);
+      head.append(identity,pointJson.copyActions,caption,load);
       article.append(head,full,pointJson.details);host.append(article);
     });
   }

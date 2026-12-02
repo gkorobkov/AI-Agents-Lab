@@ -85,13 +85,15 @@ Match the existing inline HTML/CSS/JavaScript style in `ui/index.html`: two-spac
 
 ## JSON presentation
 
-- In RAG, configure content and metadata keys per Qdrant REST URL and collection. Read legacy payloads without migrating them. Load vectors on demand in Point JSON and shorten arrays only in the display. Copy actions always use the full original data.
+- In RAG, configure content and metadata keys per Qdrant REST URL and collection. Read legacy payloads without migrating them. Load vectors on demand in Point JSON and shorten arrays only in the display. Show at most four items per collapsed array. In text mode, place the array control after the opening bracket and repeat it after the last item when expanded. Place the ID and JSON copy actions immediately after the point ID. Copy actions always use the full original data.
 
 - Show selected RAG model metadata beside the model list with the shared JsonViewer. Compact styling may reduce spacing and font size while preserving syntax colors and expand/collapse controls. Keep the viewer within the panel and scroll long content internally.
 
 - Always render read-only JSON using the shared site `JsonViewer` component (`ui/json-viewer.js` and its CSS), with the standard syntax colors and expand/collapse behavior. Do not display JSON as uncolored plain text or introduce a separate highlighter. Editable JSON fields may remain text editors; provide the standard colored viewer for previews and results.
 
 ## Help and Documentation UI
+
+- Never add links to workflow files, workflow pages, or workflow directories in the UI, documentation, specifications, or replies. Refer to workflows by name in plain text.
 
 - In «Доки», explain protocols, concepts, and API behavior independently of AI Agents Lab. Use «Помощь» to explain which UI controls perform those operations.
 - Whenever documentation introduces an HTTP operation (`GET`, `POST`, `PUT`, `PATCH`, `DELETE`, etc.), follow it immediately with a compact example showing the method and concrete path, plus the body or query parameters where applicable.

@@ -26,3 +26,4 @@
   .debug-json-node[open] > summary::before { content: '⌄'; }
   .debug-json-node > summary:focus-visible { outline: 1px solid var(--accent2, var(--cyan)); outline-offset: -1px; }
   .debug-array-toggle { display:block; min-height:0; margin:3px 0 0; padding:2px 6px; color:var(--accent2,var(--cyan)); font:inherit; white-space:normal; text-align:start; }
+  pre .debug-json-array-body > .debug-array-toggle { display:inline; min-height:0; max-width:calc(100% - 16ch); margin:0 0 0 .65em; padding:0 4px; font:inherit; vertical-align:top; }

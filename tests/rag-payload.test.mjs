@@ -61,12 +61,12 @@ test('matches exact metadata values across legacy and known nested paths', () =>
   });
 });
 
-test('shows eight leading and three trailing elements without changing the array', () => {
+test('shows at most four elements when an array is collapsed', () => {
   const source = readFileSync(new URL('../ui/index.html',import.meta.url),'utf8');
   const [,head,tail] = source.match(/pointArrayPreview: Object\.freeze\(\{head:(\d+), tail:(\d+)\}\)/);
   const options = {head:Number(head),tail:Number(tail)};
   const vector = Object.freeze(Array.from({length:1024},(_,index)=>index));
-  assert.deepEqual(arrayWindow(vector.length,options),{head:8,tail:3,hidden:1013});
+  assert.deepEqual(arrayWindow(vector.length,options),{head:3,tail:1,hidden:1020});
   assert.deepEqual(arrayWindow(vector.length,options,true),{head:1024,tail:0,hidden:0});
-  assert.deepEqual(arrayWindow(11,options),{head:11,tail:0,hidden:0});
+  assert.deepEqual(arrayWindow(4,options),{head:4,tail:0,hidden:0});
 });
