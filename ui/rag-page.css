@@ -419,7 +419,7 @@
 
 .rag-rate-section {min-width:0;margin:0 0 10px;}
 .rag-rate-section > .rag-rate-limit {box-sizing:border-box;width:100%;min-width:0;padding:10px 12px;border:1px solid var(--border);border-radius:4px;background:var(--surface);}
-.rag-rate-header {display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px;}
+.rag-rate-header {display:flex;align-items:center;justify-content:flex-start;gap:8px 14px;flex-wrap:wrap;margin-bottom:8px;}
 .rag-rate-header h3 {margin:0;font-size:13px;font-weight:600;line-height:1.4;color:var(--cyan);}
 .rag-rate-row {display:grid;grid-template-columns:minmax(80px,130px) minmax(120px,180px) minmax(0,1fr);gap:10px;align-items:end;}
 .rag-rate-row > label {display:grid;gap:4px;margin:0;min-width:0;color:var(--muted);}
