@@ -420,4 +420,7 @@
 .rag-rate-row {display:flex;flex-wrap:wrap;gap:8px;align-items:end;}
 .rag-rate-row > label {flex:1 1 130px;min-width:0;}
 .rag-rate-row :is(input,select) {width:100%;}
-.rag-rate-limit {margin-top:8px;}
+.rag-rate-section {min-width:0;margin:0 0 10px;}
+.rag-rate-section > .rag-rate-limit {box-sizing:border-box;max-width:none;width:100%;margin:0;}
+.rag-rate-section .rag-rate-row > label {flex:0 1 220px;}
+.rag-rate-section .hint {margin-top:4px;}

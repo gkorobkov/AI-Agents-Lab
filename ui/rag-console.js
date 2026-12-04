@@ -347,7 +347,9 @@
       : 'Введите целое число от 1 до 60000.';
   }
   rate.addEventListener('input',updateRateHint);unit.addEventListener('change',()=>{updateRateHint();api.persist();});
-  updateRateHint();rateBox.append(rateRow,rateHint);settings.append(rateBox);
+  updateRateHint();rateBox.append(rateRow,rateHint);const rateSection=el('section',undefined,'rag-rate-section');
+  rateSection.setAttribute('aria-label','Лимиты векторизации');
+  rateSection.append(rateBox);settingsGroup.after(rateSection);
   const tabs=el('nav',undefined,'rag-console-tabs');tabs.setAttribute('aria-label','Разделы кластера');$('workbench').before(tabs);
   const inventory=el('section'),aliases=el('section'),collection=el('div');inventory.id='rag-inventory';aliases.id='rag-aliases-panel';collection.id='rag-collection-panel';$('workbench').append(inventory,aliases,collection);
   const count=el('span','Коллекции (...)'),filter=el('input');
