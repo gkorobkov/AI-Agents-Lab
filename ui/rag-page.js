@@ -228,6 +228,7 @@
     newDocumentId=undefined;
     $('new-text').value = ''; $('new-metadata').value = cfg.metadata;
     $('create-status').textContent = $('create-status').title = '';
+    $('files-status').textContent = $('files-status').title = '';
   }
   Object.values(fields).forEach(id => $(id).addEventListener('change', () => {
     persist();
@@ -256,11 +257,12 @@
   const payloadFields = {content:$('payload-content'), metadata:$('payload-metadata')};
   const payloadSlot = 'ai_rag_payload:' + location.hostname;
   const payloadSettings = new Map();
+  let payloadCustom = {};
   try {
     for (const [scope, entry] of Object.entries(JSON.parse(localStorage.getItem(payloadSlot) || '{}'))) {
       const current = RagPayload.validate(entry?.current);
       if (current.valid) payloadSettings.set(scope, {
-        current:current.config,
+        current:current.config, custom:entry.custom,
         history:(Array.isArray(entry.history) ? entry.history : []).map(RagPayload.validate).filter(result=>result.valid).map(result=>result.config)
       });
     }
@@ -275,7 +277,7 @@
     const scope = payloadScope(ctx), previous = payloadSettings.get(scope);
     const history = [...(previous?.history || []), ...(used ? [config] : [])];
     const entries = new Map(history.map(item => [JSON.stringify(item), item]));
-    payloadSettings.set(scope, {current:config, history:[...entries.values()]});
+    payloadSettings.set(scope, {current:config, custom:{...payloadCustom}, history:[...entries.values()]});
     try { localStorage.setItem(payloadSlot, JSON.stringify(Object.fromEntries(payloadSettings))); } catch (_) {}
   }
   function payloadValues() {
@@ -338,15 +340,15 @@
     const origin=signal&&signal===controller?.signal?activeOperation:null;
     return {short:origin?.short||step[0],label:origin&&origin.label!==step[1]?origin.label+' · '+step[1]:step[1]};
   }
-  async function request(base, path, method, body, headers, useProxy, signal = controller?.signal, channel, {collection, raw=false, verify}={}) {
+  async function request(base, path, method, body, headers, useProxy, signal = controller?.signal, channel, {collection, raw=false, verify, download}={}) {
     const secrets=[$('qdrant-key').value.trim(),embeddingKey()].filter(Boolean);
     const redact=value=>{let text=JSON.stringify(value);for(const key of secrets)text=text.split(JSON.stringify(key).slice(1,-1)).join('[ключ скрыт]');return JSON.parse(text);};
     const requestHeaders = Object.fromEntries(Object.entries(headers).filter(([name, value]) => name !== 'api-key' || value));
-    requestHeaders.Accept='application/json';
+    requestHeaders.Accept=download?'text/*, application/json, application/jsonl, application/x-ndjson, application/octet-stream':'application/json';
     const multipart=body instanceof FormData;
     const loggedBody=multipart?Object.fromEntries([...body].map(([name,value])=>[name,value instanceof File?{name:value.name,size:value.size,type:value.type}:value])):body;
     if(body!==undefined&&!multipart)requestHeaders['Content-Type']='application/json';
-    const record={method,channel,collection,action:describeRequest(path,method,signal),startedAt:new Date().toISOString(),url:base+path,request:redact({headers:HttpDebug.clean(requestHeaders),...(loggedBody===undefined?{}:{body:loggedBody}),proxy:useProxy})};
+    const record={method,channel,collection,action:describeRequest(path,method,signal),startedAt:new Date().toISOString(),url:base+(download?path.split('?')[0]:path),request:redact({headers:HttpDebug.clean(requestHeaders),...(loggedBody===undefined?{}:{body:loggedBody}),proxy:useProxy})};
     document.dispatchEvent(new CustomEvent('rag:http',{detail:record}));
     const started=performance.now();
     let response;
@@ -355,6 +357,7 @@
     } catch (error) {
       record.complete?.({status:'Ошибка сети',ms:Math.round(performance.now()-started),response:redact({error:error.message})});
       if (signal?.aborted) throw new Error('Превышено время ожидания запроса. Проверьте доступность сервисов и повторите операцию.');
+      if (download) throw fieldError('file-url','Не удалось скачать файл. Проверьте прямой URL и разрешение CORS на сервере.');
       if (useProxy) throw error;
       const proxy = Object.prototype.hasOwnProperty.call(headers, 'api-key') ? qdrantProxy : embeddingProxy;
       throw Object.assign(new Error('Не удалось связаться с сервисом. Возможна блокировка CORS. Включите «use Proxy» в настройках соответствующего сервиса и повторите запрос. Также проверьте URL и сеть.'), {proxyInput:proxy.input});
@@ -362,7 +365,7 @@
     const exchange={status:response.status,headers:HttpDebug.clean(Object.fromEntries(response.headers.entries()))};
     try {
       let value;
-      if(!raw||!response.ok||multipart){
+      if(!download&&(!raw||!response.ok||multipart)){
         const text=await response.clone().text();
         if(text){try{value=JSON.parse(text);}catch(_){value={text};}}
       }
@@ -370,6 +373,18 @@
     } catch(_) { exchange.response={error:'Не удалось прочитать ответ.'}; }
     exchange.ms=Math.round(performance.now()-started);
     try{
+      if(download) {
+        try {
+          if(!response.ok) {
+            await response.body?.cancel();
+            throw new Error('HTTP '+response.status+': не удалось скачать файл.');
+          }
+          return await download(response);
+        } catch(error) {
+          exchange.clientIssue=redact(String(error.message||error));
+          throw fieldError('file-url',error.message);
+        } finally { exchange.ms=Math.round(performance.now()-started); }
+      }
       if(raw){
         if(!response.ok) throw new Error('HTTP '+response.status+': операция со снимком недоступна.');
         return response;
@@ -416,13 +431,12 @@
     return typeof imported==='string'?imported:fallback;
   }
   const embeddingIdentity = modelField => JSON.stringify([providerSelect.value, $('neuraldeep-url').value, $(modelField).value.trim(),embeddingProxy.read()]);
-  async function embedTexts(texts, vector, {modelField}) {
+  async function embedTexts(texts, vector, {modelField, channel, prefix = $(modelField.replace(/-model$/,'-prefix'))?.value ?? ''}) {
     const key = embeddingKey(), model = $(modelField).value.trim();
     const identity = embeddingIdentity(modelField);
     if (providerSelect.value && !key) throw fieldError('neuraldeep-key', 'Укажите API-ключ в настройках OpenAI API.');
     if (!key) throw fieldError('neuraldeep-key', 'Укажите API Key.');
     if (!model) throw fieldError(modelField, 'Укажите модель эмбеддингов.');
-    const prefix = $(modelField.replace(/-model$/,'-prefix')).value;
     const verify=data=>{
       if (!Array.isArray(data?.data) || data.data.length !== texts.length) throw new Error('Сервис вернул неполный набор эмбеддингов.');
       const ordered=[...data.data].sort((a,b)=>a?.index-b?.index);
@@ -435,18 +449,59 @@
         return embedding;
       });
     };
-    return request(embeddingBaseUrl(), '/embeddings', 'POST', {model, input:texts.map(text => prefix + text)}, {Authorization:'Bearer ' + key}, embeddingProxy.read(),controller?.signal,undefined,{collection:$('collection').value.trim(),verify});
+    return request(embeddingBaseUrl(), '/embeddings', 'POST', {model, input:texts.map(text => prefix + text)}, {Authorization:'Bearer ' + key}, embeddingProxy.read(),controller?.signal,channel,{collection:channel ? undefined : $('collection').value.trim(),verify});
   }
 
+  const fileQueue = [];
+  const fileExtension = name => name.includes('.') ? name.slice(name.lastIndexOf('.')+1).toLowerCase() : '';
+  const queuedBytes = () => fileQueue.reduce((sum,entry)=>sum+entry.file.size,0);
   $('files').accept = cfg.fileExtensions.map(ext => '.' + ext).join(',');
   $('files-hint').textContent = cfg.fileExtensions.map(ext => ext.toUpperCase()).join(', ') + ' · UTF-8 · до ' + cfg.fileMaxCount + ' файлов, ' + (cfg.fileMaxBytes / 1024) + ' КБ на файл и ' + (cfg.fileTotalMaxBytes / 1024) + ' КБ суммарно.';
   const showFiles = () => {
-    const labels=Array.from($('files').files,file=>node('span',file.name+' · '+Math.ceil(file.size/1024)+' КБ'));
-    $('file-list').replaceChildren(...(labels.length?labels:[node('span','Файлы не выбраны.')]));
+    const list=$('file-list');
+    list.replaceChildren(...fileQueue.map((entry,index)=>{
+      const {file}=entry, row=node('li'), remove=node('button');
+      remove.type='button';remove.className='rag-file-remove danger';
+      remove.title='Убрать файл '+file.name;remove.setAttribute('aria-label',remove.title);
+      remove.append($('clear-files').querySelector('svg').cloneNode(true));
+      remove.onclick=()=>{
+        fileQueue.splice(index,1);
+        updateFileQueue();
+        $('files-status').textContent='';
+        (list.children[Math.min(index,list.children.length-1)]?.querySelector('button') || $('pick-files')).focus();
+      };
+      row.append(remove,node('span',file.name+' · '+Math.ceil(file.size/1024)+' КБ'));
+      return row;
+    }));
+    list.hidden=$('upload').disabled=$('clear-files').disabled=!fileQueue.length;
   };
+  function updateFileQueue() {
+    showFiles();
+    syncPayloadPreview();
+  }
+  function checkQueueCapacity(count, bytes) {
+    if(fileQueue.length+count>cfg.fileMaxCount) throw Error('В очереди может быть до '+cfg.fileMaxCount+' файлов.');
+    if(queuedBytes()+bytes>cfg.fileTotalMaxBytes) throw Error('Суммарный размер файлов превышает '+cfg.fileTotalMaxBytes/1024+' КБ.');
+  }
+  function enqueueFiles(entries) {
+    checkQueueCapacity(entries.length,entries.reduce((sum,entry)=>sum+entry.file.size,0));
+    for (const {file} of entries) {
+      if(!cfg.fileExtensions.includes(fileExtension(file.name))) throw Error('Файл «'+file.name+'»: неподдерживаемый формат.');
+      if(file.size>cfg.fileMaxBytes) throw Error('Файл «'+file.name+'» превышает '+cfg.fileMaxBytes/1024+' КБ.');
+    }
+    fileQueue.push(...entries);
+    updateFileQueue();
+  }
   $('pick-files').addEventListener('click', () => $('files').click());
-  $('files').addEventListener('change', showFiles);
-  $('clear-files').addEventListener('click', () => { $('files').value = ''; showFiles(); });
+  $('files').addEventListener('change',event=>{
+    const files=[...event.target.files];
+    event.target.value='';
+    if(files.length) run('Добавление файлов…',async()=>{
+      enqueueFiles(files.map(file=>({file})));
+      status('Файлов в очереди: '+fileQueue.length+'.');
+    },cfg.timeoutMs,$('pick-files'));
+  });
+  $('clear-files').addEventListener('click', () => { fileQueue.length=0;updateFileQueue();$('files-status').textContent='';$('pick-files').focus(); });
   function splitDocumentText(text, length, overlap) {
     const chars = Array.from(text), chunks = [], step = length - overlap;
     for (let start = 0; start < chars.length; start += step) {
@@ -467,15 +522,70 @@
     })());
     return fileTexts.get(file);
   }
-  const fileMetadata = (file, index, count, importId) => ({
+  async function downloadFile(response, url, limit) {
+    const type=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase();
+    const segment=url.pathname.split('/').pop();
+    let name=segment || 'document';
+    try { name=decodeURIComponent(name).replace(/[\\/\u0000-\u001f]/g,'_'); } catch (_) {}
+    const extension=cfg.fileMimeExtensions[type];
+    if (!cfg.fileExtensions.includes(fileExtension(name)) && extension) name+='.'+extension;
+    if (!cfg.fileExtensions.includes(fileExtension(name)) || (type && type!=='application/octet-stream' && !extension)) {
+      await response.body?.cancel();
+      throw Error('Укажите прямой URL поддерживаемого текстового файла, например .txt или .md.');
+    }
+    const sizeError=()=>Error('Файл превышает доступный лимит '+Math.floor(limit/1024)+' КБ.');
+    if (Number(response.headers.get('content-length'))>limit) {
+      await response.body?.cancel();
+      throw sizeError();
+    }
+    const reader=response.body?.getReader(), parts=[];
+    let size=0;
+    if(reader) {
+      try {
+        while(true) {
+          const {value,done}=await reader.read();
+          if(done) break;
+          size+=value.byteLength;
+          if(size>limit) {await reader.cancel();throw sizeError();}
+          parts.push(value);
+        }
+      } finally {reader.releaseLock();}
+    }
+    const file=new File(parts,name,{type});
+    if (!(await fileText(file)).trim()) throw Error('Файл пуст или содержит только пробелы.');
+    return file;
+  }
+  const addFileUrl=$('add-file-url'), fileUrlField=$('file-url');
+  addFileUrl.onclick=()=>run('Скачивание файла…',async()=>{
+    let url;
+    try {url=new URL(fileUrlField.value.trim());} catch (_) {}
+    if(!url || !['http:','https:'].includes(url.protocol) || url.username || url.password) {
+      throw fieldError('file-url','Укажите прямой HTTP(S) URL файла без логина и пароля.');
+    }
+    checkQueueCapacity(1,0);
+    const limit=Math.min(cfg.fileMaxBytes,cfg.fileTotalMaxBytes-queuedBytes());
+    if(limit<=0) throw fieldError('file-url','Очередь достигла суммарного лимита.');
+    const file=await request(url.origin,url.pathname+url.search,'GET',undefined,{},false,controller.signal,undefined,{
+      collection:$('collection').value.trim(), download:response=>downloadFile(response,url,limit)
+    });
+    controller.signal.throwIfAborted();
+    enqueueFiles([{file,sourceUrl:url.origin+url.pathname}]);
+    fileUrlField.value='';
+    status('Файлов в очереди: '+fileQueue.length+'.');
+  },cfg.timeoutMs,addFileUrl);
+  fileUrlField.addEventListener('keydown',event=>{
+    if(event.key==='Enter'){event.preventDefault();addFileUrl.click();}
+  });
+  const fileMetadata = ({file,sourceUrl}, index, count, importId) => ({
     source_name:file.name, source_type:file.type || file.name.split('.').pop().toLowerCase(),
+    ...(sourceUrl ? {source_url:sourceUrl} : {}),
     chunk_index:index+1, chunk_count:count, import_id:importId
   });
   const previewPre = $('payload-preview');
   const preview = JsonViewer.create({pre:previewPre, heading:previewPre.previousElementSibling});
   const payloadFeedback = $('payload-feedback');
   const previewImportId = 'example-import-id';
-  let previewGeneration = 0, previewJson, n8nConfig, displayedPayloadScope;
+  let previewGeneration = 0, previewJson, displayedPayloadScope;
   async function copyJson(value, feedback) {
     try {
       await navigator.clipboard.writeText(value);
@@ -499,20 +609,18 @@
       $('payload-' + name + '-error').textContent = errors[name] || '';
       input.setAttribute('aria-invalid', String(Boolean(errors[name])));
     }
-    $('copy-n8n').disabled = $('copy-preview').disabled = !valid;
-    n8nConfig = valid ? 'Options:\nContent Payload Key = ' + config.content + '\nMetadata Payload Key = ' + config.metadata : '';
-    $('payload-n8n').textContent = n8nConfig || 'Исправьте имена полей.';
+    $('copy-preview').disabled = !valid;
     let text = 'Текст фрагмента документа…';
     let metadata = {source_name:'example.txt', source_type:'text/plain', chunk_index:1, chunk_count:5, import_id:previewImportId};
     if (valid) {
       try {
         const {length,overlap} = chunkSettings('new');
-        const file = !$('add-files').hidden && $('files').files[0];
+        const entry = !$('add-files').hidden && fileQueue[0], file = entry?.file;
         if (file && file.size <= cfg.fileMaxBytes) {
           const chunks = splitDocumentText(await fileText(file),length,overlap);
           if (chunks.length) {
             text = chunks[0];
-            metadata = fileMetadata(file,0,chunks.length,previewImportId);
+            metadata = fileMetadata(entry,0,chunks.length,previewImportId);
           }
         } else if ($('add-files').hidden && $('new-text').value.trim()) {
           const original = $('new-text').value;
@@ -527,40 +635,72 @@
     previewJson = valid ? JSON.stringify(RagPayload.build(text,metadata,config),null,2) : '';
     preview.update(previewJson || 'Исправьте имена полей.');
     const mixed = valid && observedPayloads.some(payload=>incompatiblePayload(payload,config));
-    payloadFeedback.textContent = mixed ? 'В коллекции есть записи с другой структурой Payload. Согласуйте ключи с настройками n8n.' : '';
+    const warning = $('payload-warning');
+    warning.textContent = mixed ? 'Разные структуры Payload' : '';
+    warning.title = mixed ? 'В коллекции есть записи с другой структурой Payload. Согласуйте ключи с настройками n8n.' : '';
   }
   function loadPayloadSettings() {
     let scope;
     try { scope = payloadScope(context()); } catch (_) {}
     if (scope === displayedPayloadScope) return;
     displayedPayloadScope = scope;
-    const config = payloadSettings.get(scope)?.current || defaultPayload;
-    for (const name of Object.keys(payloadFields)) payloadFields[name].value = config[name];
+    const saved = payloadSettings.get(scope);
+    const config = saved?.current || defaultPayload;
+    payloadCustom = {};
+    for (const [name,input] of Object.entries(payloadFields)) {
+      input.value = config[name];
+      payloadCustom[name] = config[name] !== defaultPayload[name] ? config[name]
+        : typeof saved?.custom?.[name] === 'string' ? saved.custom[name] : defaultPayload[name];
+    }
+    syncPayloadToggles();
     syncPayloadPreview();
   }
   function changePayloadSettings() {
     const {config, valid} = payloadValues();
     if (valid) { try { storePayload(context(),config); } catch (_) {} }
+    syncPayloadToggles();
     syncPayloadPreview();
+  }
+  const payloadToggles = {};
+  function syncPayloadToggles() {
+    for (const [name,input] of Object.entries(payloadFields)) {
+      ParameterToggle.update(payloadToggles[name], {
+        custom:input.value.trim() !== defaultPayload[name],
+        disabled:(payloadCustom[name] ?? defaultPayload[name]) === defaultPayload[name],
+        label:'Выбор значения: ' + (name === 'content' ? 'Content Payload Key' : 'Metadata Payload Key'),
+        title:'Переключить на исходное или изменённое значение'
+      });
+    }
   }
   for (const [name,input] of Object.entries(payloadFields)) {
     input.value = input.placeholder = defaultPayload[name];
-    input.addEventListener('input',changePayloadSettings);
+    const toggle=payloadToggles[name]=ParameterToggle.create();
+    input.before(toggle);
+    toggle.addEventListener('click',event=>{
+      const choice=event.target.closest('button');
+      if (!choice || choice.disabled) return;
+      event.preventDefault();
+      if (choice.hasAttribute('data-remove-custom')) payloadCustom[name]=defaultPayload[name];
+      input.value=choice.dataset.mode==='custom' ? payloadCustom[name] : defaultPayload[name];
+      changePayloadSettings();
+    });
+    input.addEventListener('input',()=>{
+      payloadCustom[name]=input.value.trim();
+      changePayloadSettings();
+    });
     input.addEventListener('blur',()=>{input.value=input.value.trim();});
   }
-  $('payload-defaults').onclick = () => {
-    for (const name of Object.keys(payloadFields)) payloadFields[name].value = defaultPayload[name];
-    changePayloadSettings();
-  };
-  $('copy-preview').onclick = () => copyJson(previewJson,payloadFeedback);
-  $('copy-n8n').onclick = () => copyJson(n8nConfig,payloadFeedback);
+  syncPayloadToggles();
+  async function copyPayloadConfig(text) {
+    await copyJson(text,payloadFeedback);
+    parent.toast?.(payloadFeedback.textContent);
+  }
+  $('copy-preview').onclick = () => copyPayloadConfig(previewJson);
   document.addEventListener('rag:collection-selected',loadPayloadSettings);
   document.addEventListener('rag:add-source',syncPayloadPreview);
   document.addEventListener('input',event=>{
     if (['new-text','new-metadata','new-chunk','new-overlap','new-batch'].some(id=>event.target === $(id))) syncPayloadPreview();
   });
-  $('files').addEventListener('change',syncPayloadPreview);
-  $('clear-files').addEventListener('click',syncPayloadPreview);
   function chunkSettings(operation){
     const length=integer(operation+'-chunk','Длина фрагмента'), batchSize=integer(operation+'-batch','Фрагментов за запрос');
     const overlapField=operation+'-overlap', overlap=$(overlapField).valueAsNumber;
@@ -579,31 +719,27 @@
   async function uploadFiles() {
     const config = requirePayloadConfig();
     const {length,overlap,batchSize}=chunkSettings('new');
-    const files = Array.from($('files').files);
+    const files = [...fileQueue];
     if (!files.length) throw new Error('Выберите файлы для загрузки.');
-    if (files.length > cfg.fileMaxCount) throw new Error('За одну загрузку можно выбрать до ' + cfg.fileMaxCount + ' файлов.');
-    if (files.reduce((sum, file) => sum + file.size, 0) > cfg.fileTotalMaxBytes) throw new Error('Суммарный размер файлов превышает ' + cfg.fileTotalMaxBytes / 1024 + ' КБ.');
     const prepared = [];
-    for (const file of files) {
-      const extension = file.name.split('.').pop().toLowerCase();
-      if (!cfg.fileExtensions.includes(extension)) throw new Error('Файл «' + file.name + '»: неподдерживаемый формат. Выберите текстовый файл из списка.');
-      if (file.size > cfg.fileMaxBytes) throw new Error('Файл «' + file.name + '» превышает ' + cfg.fileMaxBytes / 1024 + ' КБ.');
+    for (const entry of files) {
+      const {file}=entry;
       const chunks = splitDocumentText(await fileText(file),length,overlap);
       if (!chunks.length) throw new Error('Файл «' + file.name + '» пуст или содержит только пробелы.');
-      prepared.push({file, chunks});
+      prepared.push({entry, chunks});
     }
     const ctx = context();
     if (!await confirmPayloadLayout(ctx,config)) return status('Импорт отменён.');
     const vector = await collectionVector(ctx,'new-document-vector'), importId = crypto.randomUUID(), points = [];
     const total = prepared.reduce((sum, entry) => sum + entry.chunks.length, 0);
     try {
-      for (const {file, chunks} of prepared) {
+      for (const {entry, chunks} of prepared) {
         const embeddings=await embedBatches(chunks,vector,batchSize,'new-model',start=>{
-          status('Векторизация файлов: ' + (points.length+start) + ' / ' + total + ' фрагментов. Файл: ' + file.name + '.');
+          status('Векторизация файлов: ' + (points.length+start) + ' / ' + total + ' фрагментов. Файл: ' + entry.file.name + '.');
         });
         chunks.forEach((text, index) => points.push({
           id:crypto.randomUUID(), vector:vector.name ? {[vector.name]:embeddings[index]} : embeddings[index],
-          payload:RagPayload.build(text,fileMetadata(file,index,chunks.length,importId),config)
+          payload:RagPayload.build(text,fileMetadata(entry,index,chunks.length,importId),config)
         }));
       }
     } catch (error) { error.message += ' Фрагменты не записаны в Qdrant.'; throw error; }
@@ -612,8 +748,8 @@
     try { await qdrant(ctx, '/points?wait=true', 'PUT', {points}); }
     catch (error) { throw new Error(error.message + ' Проверьте коллекцию перед повторной загрузкой. ID импорта: ' + importId + '.'); }
     storePayload(ctx,config,true);
-    $('files').value = ''; showFiles(); syncPayloadPreview();
-    await refreshAfterMutation(ctx, 'Загружено в «' + ctx.collection + '»: файлов ' + files.length + ', фрагментов ' + total + '. ID импорта: ' + importId + '.');
+    fileQueue.length=0;updateFileQueue();
+    await refreshAfterMutation(ctx, 'Файлов загружено: ' + files.length + '. Фрагментов: ' + total + '. Результат можно посмотреть во вкладке «Документы».', false);
   }
   $('upload').addEventListener('click', () => run('Чтение файлов…', uploadFiles, cfg.fileUploadTimeoutMs, $('upload')));
 
@@ -765,7 +901,7 @@
     }
     busy = true; $('workbench').disabled = true; $('workbench').setAttribute('aria-busy', 'true');
     const label=trigger?.getAttribute('aria-label')||trigger?.title||trigger?.textContent.trim()||message.replace(/…$/,'');
-    const short={ 'rag-create':'Создать', 'rag-read':'По ID', 'rag-update':'Сохран.', 'rag-upload':'Импорт', 'rag-search':'Поиск', 'rag-connect':'Список', 'rag-browse':'Обновить' }[trigger?.id];
+    const short={ 'rag-create':'Создать', 'rag-read':'По ID', 'rag-update':'Сохран.', 'rag-upload':'Импорт', 'rag-add-file-url':'Файл URL', 'rag-search':'Поиск', 'rag-connect':'Список', 'rag-browse':'Обновить' }[trigger?.id];
     activeOperation={label,short:short||label};
     controller = new AbortController();
     const generation=window.RagConsole?.epoch;
@@ -951,6 +1087,6 @@
       status(version?'Готов · Qdrant '+version:'Готов · версия недоступна');
     } catch(error) { if(generation!==window.RagConsole?.epoch)return;window.RagConsole?.connectionFailed(); throw error; }
   }, cfg.timeoutMs, $('check-cluster'));
-  const measureEmbedding = modelField => embedTexts(['test'],null,{modelField});
-  window.RagWorkbench = {get documentTotal() { return documentTotal; }, loadModels,refreshEmbeddingProviders,get signal() { return controller?.signal; }, cancel: () => controller?.abort(), run, context, qdrant, readPoint:read, loadPoint, browse, resetRecords, refreshAfterMutation, clearEditor, clearCreateDocument, persist, status, pointId, checkCluster, fetchCollections, qdrantProxy, operationValue, embeddingDefault, defaultVectorName:saved.vectorName, embeddingIdentity, measureEmbedding};
+  const measureEmbedding = (modelField, channel) => embedTexts(['test'],null,{modelField,channel});
+  window.RagWorkbench = {get documentTotal() { return documentTotal; }, loadModels,refreshEmbeddingProviders,get signal() { return controller?.signal; }, cancel: () => controller?.abort(), run, context, qdrant, readPoint:read, loadPoint, browse, resetRecords, refreshAfterMutation, clearEditor, clearCreateDocument, persist, status, pointId, checkCluster, fetchCollections, qdrantProxy, operationValue, embeddingDefault, defaultVectorName:saved.vectorName, embeddingIdentity, measureEmbedding, copyJson};
 })();

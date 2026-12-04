@@ -18,7 +18,7 @@
     const icon=el('span','?','api-help');icon.setAttribute('role','button');icon.tabIndex=0;icon.setAttribute('aria-label','Справка: '+title);icon.dataset.helpPath='RAG · '+title;icon.dataset.helpText=text;host.append(icon);icon.addEventListener('click',event=>{event.stopPropagation();event.preventDefault();});FieldHelp.attach(icon,null,anchor);return icon;
   }
   const columnHelp={
-    'Коллекция':'Нажмите имя коллекции, чтобы открыть её документы, поиск и настройки. Поле «Найти коллекцию» фильтрует полученный список по части имени без учёта регистра и дополнительных запросов к кластеру.',
+    'Коллекция':'Нажмите имя коллекции, чтобы открыть её документы, поиск и настройки. Кнопка с лупой открывает фильтр по части имени. Регистр букв не важен, фильтр работает с уже полученным списком.',
     'Статус':'Колонка Статус показывает состояние коллекции Qdrant. green — готова, yellow — оптимизация, red — ошибка. Это не статус соединения с сервером.',
     'Точки':'Колонка Точки показывает число записей в коллекции. Один загруженный документ может создать несколько точек: по одной на фрагмент текста.',
     'Сегменты':'Колонка Сегменты показывает число внутренних блоков хранения и индексации Qdrant. Они создаются и объединяются автоматически.',
@@ -172,12 +172,13 @@
   CompactSelect.attach(providerSelect, {label:'Профиль векторизации OpenAI API'});
   const qdrantList=el('div',undefined,'connection-list');
   const qdrantResource=el('div',undefined,'connection-resource');collectionChoice.hidden=true;$('collection').removeAttribute('list');
-  function createLogs(anchor, channel, {retainAll = false, collection} = {}) {
+  function createLogs(anchor, channel, {retainAll = false, collection, includeChannel} = {}) {
     const entries=[];
     let logHost, logList, filter, primaryUrl='', expanded=new Set(), displayedCollection;
     const render=()=>{
       const query=filter.value.trim().toLowerCase();
-      const scoped=collection?entries.filter(entry=>entry.collection===collection()):entries;
+      const currentName=collection?.();
+      const scoped=collection?entries.filter(entry=>(includeChannel && entry.channel===includeChannel) || (currentName && entry.collection===currentName)):entries;
       const visible=scoped.filter(entry=>HttpDebug.clean(entry.request.url).toLowerCase().includes(query));
       logList.replaceChildren(...visible.map(entry=>{
         const row=HttpDebug.record(entry,()=> 'ru',{open:expanded.has(entry)});
@@ -213,20 +214,22 @@
     if(collection) document.addEventListener('rag:collection-selected',()=>{
       const name=collection();
       if(!logHost?.isConnected||name===displayedCollection)return;
-      if(!name){FieldHelp.hide();return;}
+      if(!name&&!includeChannel){FieldHelp.hide();return;}
       displayedCollection=name;filter.value='';expanded.clear();render();
     });
     document.addEventListener('rag:logs-reset',event=>{
-      if (event.detail!==channel) return;
-      entries.length=0;
+      if (event.detail===channel) entries.length=0;
+      else if (includeChannel && event.detail===includeChannel) {
+        for(let index=entries.length-1;index>=0;index--) if(entries[index].channel===includeChannel) entries.splice(index,1);
+      } else return;
       primaryUrl='';
       expanded.clear();
       if (logHost?.isConnected) render();
     });
     document.addEventListener('rag:http',event=>{
       const record=event.detail;
-      if(collection?!record.collection:record.channel!==channel||(!channel&&record.collection)) return;
-      const entry={collection:record.collection,action:record.action,startedAt:record.startedAt,request:{method:record.method,url:record.url,...record.request},status:'Ожидание'};
+      if(collection?!record.collection&&!(includeChannel&&record.channel===includeChannel):record.channel!==channel||(!channel&&record.collection)) return;
+      const entry={collection:record.collection,channel:record.channel,action:record.action,startedAt:record.startedAt,request:{method:record.method,url:record.url,...record.request},status:'Ожидание'};
       if (retainAll && !primaryUrl) primaryUrl=entry.request.url;
       entries.unshift(entry);
       if (!retainAll) entries.splice(parent.ragDefaults.connectionLogMax);
@@ -324,20 +327,34 @@
   ]) connections.append(ProviderPanel.create({...card, helpControl, className:'rag-settings-fields'}));
   const tabs=el('nav',undefined,'rag-console-tabs');tabs.setAttribute('aria-label','Разделы кластера');$('workbench').before(tabs);
   const inventory=el('section'),aliases=el('section'),collection=el('div');inventory.id='rag-inventory';aliases.id='rag-aliases-panel';collection.id='rag-collection-panel';$('workbench').append(inventory,aliases,collection);
-  const count=el('span','Коллекции (...)'),filter=el('input');filter.placeholder='Найти коллекцию';filter.setAttribute('aria-label','Поиск коллекции');filter.oninput=renderInventory;
+  const count=el('span','Коллекции (...)'),filter=el('input');
+  filter.placeholder='Найти коллекцию';filter.setAttribute('aria-label','Поиск коллекции');filter.oninput=renderInventory;
+  const filterTrigger=el('button',undefined,'rag-collection-filter-trigger');
+  filterTrigger.type='button';
+  filterTrigger.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg>';
   const clearFilter=button('×',()=>{filter.value='';renderInventory();filter.focus();});
   clearFilter.classList.add('rag-clear-filter');
   clearFilter.title='Очистить поиск коллекций';clearFilter.setAttribute('aria-label',clearFilter.title);
   const collectionStatus=el('span',undefined,'hint');collectionStatus.id='rag-collections-status';collectionStatus.setAttribute('role','status');
   const createButton=button('Добавить коллекцию',()=>setView('create'));
-  createButton.dataset.view='create';createButton.setAttribute('role','tab');createButton.setAttribute('aria-controls','rag-create-form');
+  createButton.dataset.view='create';createButton.setAttribute('role','tab');createButton.setAttribute('aria-controls','rag-create-panel');
   const collectionToolbar=el('div',undefined,'rag-collection-toolbar');
   tabs.before(collectionToolbar);collectionToolbar.append(tabs,collectionStatus);
-  const createForm=el('fieldset',undefined,'rag-create-form rag-form-panel');createForm.id='rag-create-form';createForm.hidden=true;
-  createForm.append(el('h3','Новая коллекция'),field('Имя коллекции','new-collection'));
+  const createPanel=el('div');createPanel.id='rag-create-panel';createPanel.hidden=true;
+  const createForm=el('fieldset',undefined,'rag-create-form rag-operation-settings');createForm.id='rag-create-form';createPanel.append(createForm);
+  const createFields=el('div',undefined,'settings-field-grid');
+  createForm.append(el('legend','Новая коллекция'),createFields);
+  createFields.append(field('Имя коллекции','new-collection'));
   const vectorMetrics=['Cosine','Dot','Euclid','Manhattan'];
-  const distance=field('Метрика','distance','','select');vectorMetrics.forEach(v=>distance.lastChild.append(new Option(v,v)));createForm.append($('dimensions').closest('label'),distance,field('Имя вектора · необязательно','new-vector-name'));
-  createForm.append(el('p','Задайте размерность и метрику для новой коллекции. Размерность существующего вектора изменить нельзя.','hint'),button('Создать',()=>{const name=$('new-collection').value.trim();if(!name)return api.status('Введите имя коллекции.',true);$('collection').value=name;$('create-collection').click();}));inventory.append(createForm);$('distance').value=parent.ragDefaults.distance;
+  const distance=field('Метрика','distance','','select');vectorMetrics.forEach(v=>distance.lastChild.append(new Option(v,v)));createFields.append($('dimensions').closest('label'),distance,field('Имя вектора · необязательно','new-vector-name'));
+  const createCollection=button('Создать',()=>{
+    const name=$('new-collection').value.trim();
+    if(!name)return api.status('Введите имя коллекции.',true);
+    $('collection').value=name;$('create-collection').click();
+  });
+  createCollection.classList.add('primary');
+  createForm.append(createCollection);
+  distance.lastElementChild.value=parent.ragDefaults.distance;
   const tableHost=el('div',undefined,'rag-table-scroll');tableHost.tabIndex=0;tableHost.setAttribute('aria-label','Список коллекций');inventory.append(tableHost);
   const inventoryTable=el('table',undefined,'rag-collection-table'),inventoryHead=el('thead'),inventoryHeadRow=el('tr'),inventoryBody=el('tbody');inventoryHead.append(inventoryHeadRow);inventoryTable.append(inventoryHead,inventoryBody);tableHost.append(inventoryTable);
   for(const name of ['Коллекция','Статус','Точки','Сегменты','Шарды','Векторы · Размерность и метрика','Действия']){
@@ -348,7 +365,12 @@
     if(name==='Действия') cell.classList.add('rag-collection-actions-cell');
     if(columnHelp[name]) helpControl(header,name,columnHelp[name]);
     if(subtitle) header.append(el('br'),document.createTextNode(subtitle));
-    if(name==='Коллекция'){header.append(filter,clearFilter);cell.append(header);}
+    if(name==='Коллекция'){
+      const filterPopover=el('div',undefined,'rag-collection-filter-popover');
+      filterPopover.append(filter,clearFilter);
+      header.append(filterTrigger);cell.append(header);
+      FieldHelp.attach(filterTrigger,()=>filterPopover,filterTrigger,{openOnHover:false});
+    }
     inventoryHeadRow.append(cell);
   }
   const crumb=el('header',undefined,'rag-collection-head'),title=el('h2'),stats=el('div',undefined,'rag-stat-strip'),collectionBody=el('div',undefined,'rag-collection-body');crumb.append(title,stats);collection.append(crumb,collectionBody);
@@ -435,6 +457,8 @@
   const addModes=modeTabs('Источник документа',[['text','Из текста',addText],['file','Из файла',addFiles]],addSource,key=>{addSource=key;remember();document.dispatchEvent(new Event('rag:add-source'));});
   const lookupModes=modeTabs('Вид точки',[['text','Документ',editText],['json','Точка · JSON',raw]],lookupMode,key=>{lookupMode=key;remember();});
   panels.add.append(addModes.controls,addText,addFiles);
+  const fileUrlGroup=$('file-url').parentElement;
+  helpControl(fileUrlGroup,'URL текстового файла','Вставьте прямой HTTP(S) URL файла. Сервер должен разрешать запрос из браузера (CORS). Загруженный файл попадёт в ту же очередь, что и локальные файлы. Нажмите «Загрузить в коллекцию», чтобы импортировать очередь.');
   editor.append(lookupModes.controls,editText,raw);
   panels.edit.append(editor);panels.points.append(existing[2]);panels.search.append(existing[3]);
   raw.append(field('Полная точка: id, vector, payload','raw-point','{}','textarea'),button('Записать точку JSON',()=>act('Запись точки…',async()=>{
@@ -456,7 +480,7 @@
       if(point)api.loadPoint(point,true);
     } finally { await api.refreshAfterMutation(ctx,'Payload сохранён.',false); }
   })));
-  $('workbench').replaceChildren(inventory,aliases,createForm,collection);old.remove();
+  $('workbench').replaceChildren(inventory,aliases,createPanel,collection);old.remove();
   // Existing handlers retain this field as the selected collection context.
   const hidden=el('div');hidden.hidden=true;hidden.append(aside.querySelector('section'));$('workbench').append(hidden);
   const aliasList=el('div'),aliasFields=el('fieldset',undefined,'rag-alias-fields rag-form-panel');
@@ -742,40 +766,55 @@
   refreshDocuments.title='Обновить документы';
   refreshDocuments.classList.add('rag-documents-refresh');
   const documentTabGroup=documentTab.parentElement;
-  const collectionJournal=createLogs(crumb,'collection-journal',{retainAll:true,collection:()=>current});
-  collectionJournal.setAttribute('aria-label','view logs: запросы коллекции');
-  crumb.append(collectionJournal);documentTabGroup.insertBefore(refreshDocuments,documentTabGroup.querySelector('.rag-tab-handle'));
+  const collectionJournal=createLogs(null,'collection-journal',{retainAll:true,collection:()=>current,includeChannel:'collections-refresh'});
+  collectionJournal.setAttribute('aria-label','view logs: обновление списка и запросы выбранной коллекции');
+  collectionToolbar.append(collectionJournal);
+  documentTabGroup.insertBefore(refreshDocuments,documentTabGroup.querySelector('.rag-tab-handle'));
   const measuredModels=new Map();
   const dimensionDisplays=new Map();
-  function dimensionControls(modelField){
+  function dimensionControls(modelField,channel){
     const actions=el('div',undefined,'actions rag-dimension-actions');
     const value=el('span',undefined,'rag-dimension-status');
     const statusId='dimension-'+modelField;
     value.id='rag-'+statusId;
     value.setAttribute('role','status');
-    const control=button('Проверить размерность',()=>api.run('Проверка размерности…',async()=>{
-      await api.measureEmbedding(modelField);
-      api.status(value.textContent);
-    },undefined,control));
+    const control=button('Проверить размерность',async()=>{
+      copy.disabled=true;
+      const checked=await api.run('Проверка размерности…',()=>api.measureEmbedding(modelField,channel),undefined,control);
+      if(checked) refreshSummaries();
+    });
     control.dataset.ragStatus=statusId;
-    actions.append(value,control);
-    dimensionDisplays.set(modelField,value);
+    const feedback=el('span',undefined,'sr-only');feedback.setAttribute('role','status');
+    const copy=button('⧉',()=>{
+      const size=measuredModels.get(api.embeddingIdentity(modelField));
+      if(size!==undefined) api.copyJson(String(size),feedback);
+    });
+    copy.title='Копировать размерность';copy.setAttribute('aria-label',copy.title);
+    copy.classList.add('rag-dimension-copy');copy.disabled=true;
+    actions.append(control,value,copy,feedback);
+    if(channel) actions.append(createLogs(actions,channel));
+    dimensionDisplays.set(modelField,{value,copy});
     return actions;
   }
+  function embeddingSettings(modelField,channel){
+    const modelLabel=field('Модель эмбеддингов',modelField,api.operationValue(modelField,api.embeddingDefault('model')));
+    const model=modelLabel.lastElementChild;
+    model.autocomplete='off';model.spellcheck=false;model.dataset.ragOperationSetting='';
+    attachEmbeddingPicker(model);
+    const bar=el('div',undefined,'rag-operation-embedding');
+    bar.append(modelLabel,dimensionControls(modelField,channel));
+    const settingsPanel=el('fieldset',undefined,'rag-operation-settings');
+    settingsPanel.append(el('legend','Настройки векторизации'),bar);
+    return settingsPanel;
+  }
+  createPanel.prepend(embeddingSettings('collection-model','collection-dimension'));
   const cfg=parent.ragDefaults;
   for(const [operation,host,action] of [
     ['new',panels.add,true],
     ['edit',editText,true],
     ['search',panels.search]
   ]){
-    const modelField=operation+'-model', modelLabel=field('Модель эмбеддингов',modelField,api.operationValue(modelField,api.embeddingDefault('model')));
-    const model=modelLabel.lastElementChild;
-    model.autocomplete='off';model.spellcheck=false;model.dataset.ragOperationSetting='';
-    attachEmbeddingPicker(model);
-    const bar=el('div',undefined,'rag-operation-embedding');
-    bar.append(modelLabel,dimensionControls(modelField));
-    const settingsPanel=el('fieldset',undefined,'rag-operation-settings');
-    settingsPanel.append(el('legend','Настройки векторизации'),bar);
+    const settingsPanel=embeddingSettings(operation+'-model');
     const prefixId=operation+'-prefix',search=operation==='search';
     const prefixField=field(search?'Префикс запроса':'Префикс документа',prefixId,
       api.operationValue(prefixId,api.embeddingDefault(search?'queryPrefix':'documentPrefix')));
@@ -809,12 +848,15 @@
   });
   function refreshSummaries(){
     documentCount.textContent='Документы ('+(api.documentTotal??details.get(current)?.points_count??'…')+')';
-    for(const [modelField,value] of dimensionDisplays){
+    for(const [modelField,{value,copy}] of dimensionDisplays){
       const identity=api.embeddingIdentity(modelField);
-      if(value.dataset.identity===identity&&value.dataset.state==='loading'&&!measuredModels.has(identity))continue;
+      if(value.dataset.identity===identity&&['loading','error'].includes(value.dataset.state))continue;
       if(value.dataset.identity!==identity) delete value.dataset.state;
       value.dataset.identity=identity;
-      value.textContent=value.title='Размерность: '+(measuredModels.get(identity)??'не проверена');
+      const size=measuredModels.get(identity);
+      value.replaceChildren('Размерность: ',size===undefined?'—':el('strong',String(size)));
+      value.title='Размерность: '+(size??'не проверена');
+      copy.disabled=size===undefined;
     }
   }
   document.addEventListener('input',refreshSummaries);document.addEventListener('change',refreshSummaries);
@@ -826,7 +868,7 @@
   document.addEventListener('toggle',sizeRecordPanels,true);
   function act(message,fn){if(!connected)return api.status('Сначала подключитесь к кластеру.',true);return api.run(message,async()=>{cancelled=false;await fn();api.status(cancelled?'Действие отменено.':'');});}
   const binary=(ctx,suffix,method='GET',body)=>api.qdrant(ctx,suffix,method,body,api.signal||AbortSignal.timeout(parent.ragDefaults.timeoutMs),undefined,true);
-  function setView(v){if(v!=='collection')snapshotController?.abort();view=v;inventory.hidden=!['collections','collection'].includes(v);aliases.hidden=v!=='aliases';createForm.hidden=v!=='create';collection.hidden=!['collections','collection'].includes(v);collectionBody.hidden=!current;collectionHint.hidden=!!current;collectionJournal.hidden=!current;document.dispatchEvent(new Event('rag:collection-selected'));title.replaceChildren('Коллекция');if(current)title.append(' · ',el('span',current,'rag-selected-collection-name'));renderInventory();[...tabs.querySelectorAll('[data-view]')].forEach(b=>b.setAttribute('aria-selected',String(b.dataset.view===(v==='collection'?'collections':v))));remember();}
+  function setView(v){if(v!=='collection')snapshotController?.abort();view=v;inventory.hidden=!['collections','collection'].includes(v);aliases.hidden=v!=='aliases';createPanel.hidden=v!=='create';collection.hidden=!['collections','collection'].includes(v);collectionBody.hidden=!current;collectionHint.hidden=!!current;document.dispatchEvent(new Event('rag:collection-selected'));title.textContent=current||'Коллекция';renderInventory();[...tabs.querySelectorAll('[data-view]')].forEach(b=>b.setAttribute('aria-selected',String(b.dataset.view===(v==='collection'?'collections':v))));remember();}
   function setTab(id){
     if(id==='import'){id='add';addModes.select('file');}
     if(id==='raw'){id='edit';lookupModes.select('json');}
@@ -848,9 +890,7 @@
       checkConnection.title='Обновить коллекции';checkConnection.setAttribute('aria-label','Обновить коллекции');
       checkConnection.className='rag-collections-refresh';
       checkConnection.innerHTML='<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></svg>';
-      const collectionLogs=createLogs(group,'collections-refresh',{retainAll:true});
-      collectionLogs.setAttribute('aria-label','view logs: обновление коллекций');
-      group.append(checkConnection,collectionLogs);
+      group.append(checkConnection);
     }
     tabs.append(group);
   }
@@ -859,9 +899,8 @@
   async function inspect(channel,cachedInfo){
     const info=cachedInfo??await api.qdrant(api.context(),'','GET',undefined,api.signal,channel);
     details.set(current,info);
-    title.textContent='Коллекция · '+current;
     stats.replaceChildren();
-    for(const [name,value]of [['Статус',info.status],['Точки',info.points_count],['Сегменты',info.segments_count],['Шарды',info.config?.params?.shard_number],['Векторы (размерность и метрика)',vectorText(info)]]){
+    for(const [name,value]of [['Статус',info.status],['Точки',info.points_count],['Сегменты',info.segments_count],['Шарды',info.config?.params?.shard_number],['Векторы',vectorText(info)]]){
       const item=el('span');
       item.append(el('span',name+': ','debug-field-name'),el('span',String(value??'—'),'debug-field-value'));
       stats.append(item);
@@ -873,7 +912,7 @@
     syncOperationVectors();syncVectorCreation();
     refreshSummaries();
   }
-  async function openCollection(name,channel,nextTab=tab){snapshotController?.abort();if(current!==name){$('patch').value='{}';api.clearCreateDocument();for(const input of operationVectors)input.selectedIndex=-1;vectorNameInput.value='';vectorSizeInput.value='';returnToNewDocument=false;}current=name;title.textContent='Коллекция · '+name;stats.replaceChildren();configData.replaceChildren();indexList.replaceChildren();snapshotList.replaceChildren();$('snapshot-file').value='';$('collection').value=name;api.persist();api.clearEditor();api.resetRecords();setView('collection');renderInventory();await inspect(channel,channel?details.get(name):undefined);setTab(nextTab);await api.browse(api.context(),null,0,true,channel);}
+  async function openCollection(name,channel,nextTab=tab){snapshotController?.abort();if(current!==name){$('patch').value='{}';api.clearCreateDocument();for(const input of operationVectors)input.selectedIndex=-1;vectorNameInput.value='';vectorSizeInput.value='';returnToNewDocument=false;}current=name;stats.replaceChildren();configData.replaceChildren();indexList.replaceChildren();snapshotList.replaceChildren();$('snapshot-file').value='';$('collection').value=name;api.persist();api.clearEditor();api.resetRecords();setView('collection');renderInventory();await inspect(channel,channel?details.get(name):undefined);setTab(nextTab);await api.browse(api.context(),null,0,true,channel);}
   async function openCollectionSettings(name,sectionId){
     const opened=await act('Открытие настроек коллекции…',async()=>{
       if(name!==current) await openCollection(name,undefined,sectionId);
@@ -943,8 +982,11 @@
   function renderInventory(){
     count.textContent='Коллекции ('+(collectionsLoaded?collections.length:'...')+')';
     count.closest('button').title=collectionsLoaded?'':connectHint;
-    createForm.disabled=aliasFields.disabled=filter.disabled=!connected;
+    createForm.disabled=aliasFields.disabled=filter.disabled=filterTrigger.disabled=!connected;
     clearFilter.disabled=!connected||!filter.value;
+    filterTrigger.dataset.active=String(Boolean(filter.value));
+    filterTrigger.title=filter.value?'Фильтр коллекций: '+filter.value:'Найти коллекцию';
+    filterTrigger.setAttribute('aria-label',filterTrigger.title);
     refreshDocuments.disabled=!connected||!current;
     documentCount.textContent='Документы ('+(api.documentTotal??details.get(current)?.points_count??'…')+')';
     for(const panel of Object.values(panels)) panel.inert=!connected;
