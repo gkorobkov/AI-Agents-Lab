@@ -325,6 +325,29 @@
     {title:'RAG-система', help:'Профиль Qdrant хранит адрес, API-ключ и маршрут подключения к векторной базе. Кнопки рядом со списком управляют локальным профилем.', links:[$('qdrant-cloud')], profile:provider, url:$('qdrant-url'), key:$('qdrant-key'), connection:qdrantList},
     {title:'OpenAI API', help:'Изменения сохранённого профиля применяются везде, где он выбран. API-ключ общий для сохранённых профилей OpenAI API.', links:[embeddingDocs], profile:providerProfile, url:$('neuraldeep-url'), key:$('neuraldeep-key'), connection:embeddingModels}
   ]) connections.append(ProviderPanel.create({...card, helpControl, className:'rag-settings-fields'}));
+  const rateBox=el('fieldset',undefined,'rag-operation-settings rag-rate-limit');
+  rateBox.append(el('legend','Лимит запросов Embedding API'));
+  const rateRow=el('div',undefined,'rag-rate-row');
+  const rateLabel=el('label','Количество запросов'), rate=el('input');
+  rate.id='rag-embedding-rate-limit';rate.type='number';rate.min='1';rate.max='60000';rate.step='1';
+  rate.value=api.operationValue('embedding-rate-limit','30');rate.dataset.ragOperationSetting='';
+  rateLabel.append(rate);
+  const unitLabel=el('label','Период'), unit=el('select');
+  unit.id='rag-embedding-rate-unit';unit.dataset.ragOperationSetting='';
+  for(const [value,title] of [['minute','В минуту'],['second','В секунду']]){
+    const option=el('option',title);option.value=value;unit.append(option);
+  }
+  unit.value=api.operationValue('embedding-rate-unit','minute');if(!unit.value)unit.value='minute';
+  unitLabel.append(unit);rateRow.append(rateLabel,unitLabel);
+  const rateHint=el('div',undefined,'hint');
+  function updateRateHint(){
+    const n=Number(rate.value);
+    rateHint.textContent=Number.isInteger(n)&&n>=1&&n<=60000
+      ? 'Минимальный интервал: '+Math.ceil((unit.value==='second'?1000:60000)/n)+' мс. Лимит действует в этой вкладке.'
+      : 'Введите целое число от 1 до 60000.';
+  }
+  rate.addEventListener('input',updateRateHint);unit.addEventListener('change',()=>{updateRateHint();api.persist();});
+  updateRateHint();rateBox.append(rateRow,rateHint);settings.append(rateBox);
   const tabs=el('nav',undefined,'rag-console-tabs');tabs.setAttribute('aria-label','Разделы кластера');$('workbench').before(tabs);
   const inventory=el('section'),aliases=el('section'),collection=el('div');inventory.id='rag-inventory';aliases.id='rag-aliases-panel';collection.id='rag-collection-panel';$('workbench').append(inventory,aliases,collection);
   const count=el('span','Коллекции (...)'),filter=el('input');

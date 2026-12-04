@@ -431,6 +431,27 @@
     return typeof imported==='string'?imported:fallback;
   }
   const embeddingIdentity = modelField => JSON.stringify([providerSelect.value, $('neuraldeep-url').value, $(modelField).value.trim(),embeddingProxy.read()]);
+  let lastEmbeddingStart = -Infinity;
+  let embeddingQueue = Promise.resolve();
+  function waitEmbedding(ms, signal) {
+    return new Promise((resolve, reject) => {
+      if (signal?.aborted) { reject(new Error('Операция отменена или истекло время ожидания.')); return; }
+      const abort = () => { clearTimeout(timer); reject(new Error('Операция отменена или истекло время ожидания.')); };
+      const timer = setTimeout(() => { signal?.removeEventListener('abort', abort); resolve(); }, ms);
+      signal?.addEventListener('abort', abort, {once:true});
+    });
+  }
+  function scheduleEmbedding(action, signal) {
+    const limit = integer('embedding-rate-limit', 'Лимит запросов', 60000);
+    const interval = Math.ceil(($('embedding-rate-unit').value === 'second' ? 1000 : 60000) / limit);
+    const task = embeddingQueue.then(async () => {
+      await waitEmbedding(Math.max(0, lastEmbeddingStart + interval - performance.now()), signal);
+      lastEmbeddingStart = performance.now();
+      return action();
+    });
+    embeddingQueue = task.catch(() => {});
+    return task;
+  }
   async function embedTexts(texts, vector, {modelField, channel, prefix = $(modelField.replace(/-model$/,'-prefix'))?.value ?? ''}) {
     const key = embeddingKey(), model = $(modelField).value.trim();
     const identity = embeddingIdentity(modelField);
@@ -449,7 +470,9 @@
         return embedding;
       });
     };
-    return request(embeddingBaseUrl(), '/embeddings', 'POST', {model, input:texts.map(text => prefix + text)}, {Authorization:'Bearer ' + key}, embeddingProxy.read(),controller?.signal,channel,{collection:channel ? undefined : $('collection').value.trim(),verify});
+    const signal = controller?.signal, base = embeddingBaseUrl(), proxy = embeddingProxy.read();
+    const collection = channel ? undefined : $('collection').value.trim();
+    return scheduleEmbedding(() => request(base, '/embeddings', 'POST', {model, input:texts.map(text => prefix + text)}, {Authorization:'Bearer ' + key}, proxy, signal, channel, {collection,verify}), signal);
   }
 
   const fileQueue = [];
