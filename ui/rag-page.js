@@ -161,7 +161,7 @@
     settings.neuraldeepUrl = customEmbeddingUrl;
     settings.embeddingProfiles = profileValues;
     for(const input of document.querySelectorAll('[data-rag-operation-setting]')){
-      if(input.tagName==='SELECT'&&(input.disabled||input.selectedIndex<0))continue;
+      if(input.tagName==='SELECT'&&((input.disabled&&input.id!=='rag-embedding-rate-unit')||input.selectedIndex<0))continue;
       operationSettings[input.id]=input.value;
     }
     settings.operations=operationSettings;
@@ -442,10 +442,13 @@
     });
   }
   function scheduleEmbedding(action, signal) {
-    const limit = integer('embedding-rate-limit', 'Лимит запросов', 60000);
-    const interval = Math.ceil(($('embedding-rate-unit').value === 'second' ? 1000 : 60000) / limit);
+    const enabled = $('embedding-rate-enabled').value === 'true';
+    const interval = enabled ? Math.ceil(($('embedding-rate-unit').value === 'second' ? 1000 : 60000) / integer('embedding-rate-limit', 'Лимит запросов', 60000)) : 0;
     const task = embeddingQueue.then(async () => {
-      await waitEmbedding(Math.max(0, lastEmbeddingStart + interval - performance.now()), signal);
+      signal?.throwIfAborted();
+      const delay = Math.max(0, lastEmbeddingStart + interval - performance.now());
+      if (enabled && delay > 0) await waitEmbedding(delay, signal);
+      signal?.throwIfAborted();
       lastEmbeddingStart = performance.now();
       return action();
     });
