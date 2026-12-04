@@ -794,6 +794,11 @@
     feedback.className='rag-payload-message hint'; feedback.setAttribute('role','status');
     details.append(heading,pre,actions,feedback);
     const viewer=JsonViewer.create({pre,heading,arrayPreview:cfg.pointArrayPreview});
+    const idCopy=node('button');idCopy.type='button';idCopy.className='rag-point-id-copy';
+    idCopy.title='Копировать ID';idCopy.setAttribute('aria-label',idCopy.title);
+    idCopy.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a1 1 0 0 0-1-1H5a1 1 0 0 0-1 1v10a1 1 0 0 0 1 1h3"/></svg>';
+    const idFeedback=node('span');idFeedback.className='sr-only';idFeedback.setAttribute('role','status');
+    idCopy.onclick=async()=>{try{await copyJson(String(point.id),idFeedback);parent.toast?.(idFeedback.textContent);}catch(error){idFeedback.textContent='Ошибка копирования: '+error.message;parent.toast?.(idFeedback.textContent);}};
     let full, pending, shown=false;
     async function load(signal) {
       if (full) return full;
@@ -819,13 +824,13 @@
       }
     }
     for (const [label,getText] of [
-      ['Copy ID',()=>String(point.id)],
       ['Copy Point JSON',async()=>JSON.stringify(await load(),null,2)],
       ['Copy Payload JSON',async()=>JSON.stringify(full?.payload ?? point.payload ?? (await load()).payload,null,2)],
       ['Copy Vector',async()=>JSON.stringify((await load()).vector,null,2)]
     ]) {
       const copy=node('button',label);copy.type='button';
-      copy.onclick=async()=>{
+      copy.onclick=async event=>{
+        event.preventDefault();event.stopPropagation();
         copyFeedback.title='';
         try {
           const text=await getText();
@@ -839,10 +844,11 @@
       copyActions.append(copy);
     }
     copyActions.append(copyFeedback);
+    heading.insertBefore(copyActions,heading.querySelector('.debug-view-toggle'));
     const retry=node('button','Повторить загрузку');retry.type='button';retry.hidden=true;retry.onclick=show;actions.append(retry);
     details.addEventListener('toggle',()=>{if(details.open && details.isConnected) show();});
     viewer.update('');
-    return {details,load,copyActions};
+    return {details,load,idCopy,idFeedback};
   }
   function loadPoint(point, full=false) {
     clearLookupResult();
@@ -880,7 +886,8 @@
       const full=node('details');full.className='rag-record-text';
       full.append(node('summary',text ?? 'Структура Payload неизвестна. Откройте Point JSON.'));
       const identity=node('span');identity.className='debug-summary-text';const key=node('span','ID: '),value=node('span',String(point.id));key.className='debug-field-name';value.className='debug-field-value';identity.append(key,value);
-      head.append(identity,pointJson.copyActions,caption,load);
+      identity.append(pointJson.idCopy,pointJson.idFeedback);
+      head.append(identity,caption,load);
       article.append(head,full,pointJson.details);host.append(article);
     });
   }
