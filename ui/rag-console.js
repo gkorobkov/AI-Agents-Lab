@@ -325,9 +325,12 @@
     {title:'RAG-система', help:'Профиль Qdrant хранит адрес, API-ключ и маршрут подключения к векторной базе. Кнопки рядом со списком управляют локальным профилем.', links:[$('qdrant-cloud')], profile:provider, url:$('qdrant-url'), key:$('qdrant-key'), connection:qdrantList},
     {title:'OpenAI API', help:'Изменения сохранённого профиля применяются везде, где он выбран. API-ключ общий для сохранённых профилей OpenAI API.', links:[embeddingDocs], profile:providerProfile, url:$('neuraldeep-url'), key:$('neuraldeep-key'), connection:embeddingModels}
   ]) connections.append(ProviderPanel.create({...card, helpControl, className:'rag-settings-fields'}));
-  const rateBox=el('fieldset',undefined,'rag-operation-settings rag-rate-limit');
-  const rateLegend=el('legend','Лимит запросов Embedding API');
-  rateBox.append(rateLegend);
+  const rateBox=el('div',undefined,'rag-rate-limit');
+  const rateHeader=el('div',undefined,'rag-rate-header');
+  const rateHeading=el('h3','Лимит запросов Embedding API');
+  rateHeading.id='rag-rate-heading';
+  rateBox.setAttribute('role','group');rateBox.setAttribute('aria-labelledby',rateHeading.id);
+  rateHeader.append(rateHeading);rateBox.append(rateHeader);
   const rateToggle=el('button',undefined,'rag-rate-toggle');
   rateToggle.type='button';rateToggle.id='rag-embedding-rate-enabled';
   rateToggle.setAttribute('role','switch');
@@ -337,9 +340,9 @@
   const rateToggleTrack=el('span',undefined,'rag-rate-toggle-track');
   rateToggleTrack.setAttribute('aria-hidden','true');
   const rateToggleText=el('span');
-  rateToggle.append(rateToggleTrack,rateToggleText);rateLegend.append(rateToggle);
+  rateToggle.append(rateToggleTrack,rateToggleText);rateHeader.append(rateToggle);
   const rateRow=el('div',undefined,'rag-rate-row');
-  const rateLabel=el('label','Количество запросов'), rate=el('input');
+  const rateLabel=el('label','Запросов'), rate=el('input');
   rate.id='rag-embedding-rate-limit';rate.type='number';rate.min='1';rate.max='60000';rate.step='1';
   rate.value=api.operationValue('embedding-rate-limit','30');rate.dataset.ragOperationSetting='';
   rateLabel.append(rate);
@@ -350,21 +353,29 @@
   }
   unit.value=api.operationValue('embedding-rate-unit','minute');if(!unit.value)unit.value='minute';
   unitLabel.append(unit);rateRow.append(rateLabel,unitLabel);
-  const rateHint=el('div',undefined,'hint');
+  const rateHint=el('div',undefined,'rag-rate-hint');
+  rateHint.id='rag-rate-hint';rateHint.setAttribute('aria-live','polite');
+  rate.setAttribute('aria-describedby',rateHint.id);unit.setAttribute('aria-describedby',rateHint.id);
   function updateRateHint(){
     const enabled=rateToggle.value==='true';
     rateToggle.setAttribute('aria-checked',String(enabled));
     rateToggleText.textContent=enabled?'Включён':'Выключен';
     rate.disabled=unit.disabled=!enabled;
-    if(!enabled){rateHint.textContent='Ограничение отключено. Запросы отправляются без дополнительной паузы.';return;}
+    rateBox.dataset.enabled=String(enabled);
+    rateHint.dataset.state='';
+    if(!enabled){rateHint.textContent='Без дополнительных пауз';return;}
     const n=Number(rate.value);
-    rateHint.textContent=Number.isInteger(n)&&n>=1&&n<=60000
-      ? 'Минимальный интервал: '+Math.ceil((unit.value==='second'?1000:60000)/n)+' мс. Лимит действует в этой вкладке.'
-      : 'Введите целое число от 1 до 60000.';
+    if(!Number.isInteger(n)||n<1||n>60000){
+      rateHint.textContent='Введите целое число от 1 до 60000.';
+      rateHint.dataset.state='error';return;
+    }
+    const ms=Math.ceil((unit.value==='second'?1000:60000)/n);
+    const interval=ms>=1000?new Intl.NumberFormat('ru-RU',{maximumFractionDigits:3}).format(ms/1000)+' с':ms+' мс';
+    rateHint.replaceChildren(el('span','Интервал'),el('strong',interval),el('small','В этой вкладке'));
   }
   rateToggle.addEventListener('click',()=>{rateToggle.value=rateToggle.value==='true'?'false':'true';updateRateHint();api.persist();});
   rate.addEventListener('input',updateRateHint);unit.addEventListener('change',()=>{updateRateHint();api.persist();});
-  updateRateHint();rateBox.append(rateRow,rateHint);const rateSection=el('section',undefined,'rag-rate-section');
+  updateRateHint();rateRow.append(rateHint);rateBox.append(rateRow);const rateSection=el('section',undefined,'rag-rate-section');
   rateSection.setAttribute('aria-label','Лимиты векторизации');
   rateSection.append(rateBox);settingsGroup.after(rateSection);
   const tabs=el('nav',undefined,'rag-console-tabs');tabs.setAttribute('aria-label','Разделы кластера');$('workbench').before(tabs);
