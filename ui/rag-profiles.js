@@ -7,6 +7,7 @@
   const validState=value=>Array.isArray(value?.profiles)&&value.profiles.length>0;
   let state;
   try{state=JSON.parse(localStorage.getItem(slot));}catch(_){}
+  const persisted=validState(state);
   if(!validState(state)){try{state=JSON.parse(sessionStorage.getItem(slot));}catch(_){}}
   const read=()=>({qdrantUrl:$('qdrant-url').value,key:$('qdrant-key').value,useProxy:api.qdrantProxy.read(),collection:$('collection').value});
   if(!Array.isArray(state?.profiles)||!state.profiles.length){const id=crypto.randomUUID();state={active:id,profiles:[{id,name:cfg.profileName,...read()}]};}
@@ -14,9 +15,11 @@
   const current=()=>state.profiles.find(p=>p.id===state.active);
   window.RagProfiles={keyForUrl:()=>{try{return new URL(current().qdrantUrl).hostname===new URL($('qdrant-url').value).hostname?current().key||'':'';}catch(_){return '';}}};
   let switching=false;
-  function store(){
+  function store(force=false){
     if(switching)return;
-    Object.assign(current(),read());
+    const profile=current(), values=read();
+    if(force!==true&&Object.entries(values).every(([key,value])=>profile[key]===value)) return;
+    Object.assign(profile,values);
     const serialized=JSON.stringify(state);
     try{
       localStorage.setItem(slot,serialized);
@@ -27,32 +30,33 @@
     }
   }
   function render(){select.replaceChildren(...state.profiles.map(p=>new Option(p.name,p.id)));select.value=state.active;select.dispatchEvent(new Event('change',{bubbles:true}));remove.disabled=state.profiles.length===1;}
-  function load(){
+  function load(saveProfile=false){
     switching=true;RagConsole.invalidate();
     const p=current();$('qdrant-url').value=p.qdrantUrl;$('qdrant-url').dispatchEvent(new Event('input',{bubbles:true}));
     api.qdrantProxy.set(p.useProxy);$('qdrant-key').value=p.key||'';$('collection').value=p.collection||'';
-    $('collections').replaceChildren();switching=false;api.persist();store();
+    $('collections').replaceChildren();switching=false;api.persist();
+    if(saveProfile) store(true);
   }
   const row=document.createElement('div');row.className='connection-profile-row';
   const label=select.closest('label'),control=label.querySelector('.compact-select');control.before(row);row.append(control);
   const actions=document.createElement('span');actions.className='connection-profile-actions profile-actions';row.append(actions);
   function action(text,title,fn){const b=document.createElement('button');b.type='button';b.className='small';b.textContent=text;b.title=title;b.setAttribute('aria-label',title);b.addEventListener('click',fn);actions.append(b);return b;}
   const edit=document.createElement('input');edit.id='rag-profile-name';edit.hidden=true;edit.maxLength=32;edit.autocomplete='off';edit.setAttribute('aria-label','Имя RAG-профиля');row.prepend(edit);
-  function endEdit(save){if(edit.hidden)return;const name=edit.value.trim();if(save&&!name){edit.setAttribute('aria-invalid','true');edit.title='Укажите имя профиля.';return;}if(save){current().name=name;store();render();}edit.hidden=true;control.hidden=false;edit.removeAttribute('aria-invalid');}
+  function endEdit(save){if(edit.hidden)return;const name=edit.value.trim();if(save&&!name){edit.setAttribute('aria-invalid','true');edit.title='Укажите имя профиля.';return;}if(save){current().name=name;store(true);render();}edit.hidden=true;control.hidden=false;edit.removeAttribute('aria-invalid');}
   edit.addEventListener('blur',()=>endEdit(true));edit.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();endEdit(true);}if(event.key==='Escape'){event.preventDefault();endEdit(false);control.querySelector('button').focus();}});
   const rename=action('','Переименовать RAG-профиль',()=>{control.hidden=true;edit.hidden=false;edit.value=current().name;edit.focus();edit.select();});
   rename.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg>';
-  function add(clone){store();const p={id:crypto.randomUUID(),name:clone?current().name+' · копия':cfg.profileName,qdrantUrl:cfg.qdrantUrl,key:'',useProxy:false,collection:cfg.collection};if(clone)Object.assign(p,read());state.profiles.push(p);state.active=p.id;load();render();}
+  function add(clone){store();const p={id:crypto.randomUUID(),name:clone?current().name+' · копия':cfg.profileName,qdrantUrl:cfg.qdrantUrl,key:'',useProxy:false,collection:cfg.collection};if(clone)Object.assign(p,read());state.profiles.push(p);state.active=p.id;load(true);render();}
   const clone=action('','Клонировать RAG-профиль',()=>add(true));clone.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>';
   action('+','Добавить RAG-профиль',()=>add(false)).hidden=true;
-  const remove=action('×','Удалить RAG-профиль',()=>{if(state.profiles.length===1)return;if(!confirm('Удалить профиль «'+current().name+'»? Коллекции на сервере останутся.'))return;state.profiles=state.profiles.filter(p=>p.id!==state.active);state.active=state.profiles[0].id;load();render();});
+  const remove=action('×','Удалить RAG-профиль',()=>{if(state.profiles.length===1)return;if(!confirm('Удалить профиль «'+current().name+'»? Коллекции на сервере останутся.'))return;state.profiles=state.profiles.filter(p=>p.id!==state.active);state.active=state.profiles[0].id;load(true);render();});
   remove.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>';
-  select.addEventListener('change',()=>{if(select.value===state.active)return;store();state.active=select.value;load();});
+  select.addEventListener('change',()=>{if(select.value===state.active)return;store();state.active=select.value;load(true);});
   for(const id of ['qdrant-url','qdrant-key','collection'])for(const event of ['input','change'])$(id).addEventListener(event,store);
   api.qdrantProxy.input.addEventListener('change',store);
   document.addEventListener('rag:operation',store);
   $('qdrant-key').closest('.rag-credential-slot').addEventListener('click',()=>queueMicrotask(store));
-  render();load();
+  render();load(!persisted);
 
   // Editable collection picker with the same control and popup classes as models.
   const input=$('collection'),host=document.createElement('span');host.className='model-picker';input.removeAttribute('list');input.before(host);host.append(input);

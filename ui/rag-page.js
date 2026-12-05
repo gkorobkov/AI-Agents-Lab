@@ -742,7 +742,7 @@
     }
     return result;
   }
-  async function uploadFiles() {
+  async function uploadFiles(renewDeadline) {
     const config = requirePayloadConfig();
     const {length,overlap,batchSize}=chunkSettings('new');
     const files = [...fileQueue];
@@ -775,6 +775,8 @@
     catch (error) { throw new Error(error.message + ' Проверьте коллекцию перед повторной загрузкой. ID импорта: ' + importId + '.'); }
     storePayload(ctx,config,true);
     fileQueue.length=0;updateFileQueue();
+    renewDeadline(cfg.timeoutMs);
+    status('Импорт завершён. Обновление документов…');
     await refreshAfterMutation(ctx, 'Файлов загружено: ' + files.length + '. Фрагментов: ' + total + '. Результат можно посмотреть во вкладке «Документы».', false);
   }
   $('upload').addEventListener('click', () => run('Чтение файлов…', uploadFiles, cfg.fileUploadTimeoutMs, $('upload')));
@@ -938,10 +940,15 @@
     activeOperation={label,short:short||label};
     controller = new AbortController();
     const generation=window.RagConsole?.epoch;
-    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    let timeout;
+    const renewDeadline = ms => {
+      clearTimeout(timeout);
+      timeout = setTimeout(() => controller.abort(),ms);
+    };
+    renewDeadline(timeoutMs);
     let failure;
     status(message);
-    try { await action(); } catch (error) { failure = error; }
+    try { await action(renewDeadline); } catch (error) { failure = error; }
     finally { clearTimeout(timeout); busy = false; $('workbench').disabled = false; $('workbench').removeAttribute('aria-busy'); controller = null; activeOperation=undefined; }
     if(generation!==window.RagConsole?.epoch){activeReceipt=null;return false;}
     if (failure) {

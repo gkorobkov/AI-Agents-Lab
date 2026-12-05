@@ -1144,7 +1144,7 @@
       input.value='';
       if(id==='qdrant-key')invalidate();
       else input.dispatchEvent(new Event('change', {bubbles:true}));
-      api.status(sharedKey?'Общий ключ OpenAI API удалён.':'Ключ удалён из сессии.');
+      api.status(sharedKey?'Общий ключ OpenAI API удалён.':id==='qdrant-key'?'Ключ Qdrant удалён из профиля.':'Ключ удалён из сессии.');
     },true);
     clear.title=id==='qdrant-key'?'Удалить ключ Qdrant':'Удалить ключ векторизации';
     clear.setAttribute('aria-label',clear.title);
