@@ -3,14 +3,29 @@
   if(!window.RagConsole)return;
   const api=RagWorkbench,$=id=>document.getElementById('rag-'+id),cfg=parent.ragDefaults;
   const slot='ai_rag_connections:'+location.hostname,select=$('connection-profile');
-  let state;try{state=JSON.parse(sessionStorage.getItem(slot));}catch(_){}
+  // Persist Qdrant profiles across browser sessions; migrate existing tab data once.
+  const validState=value=>Array.isArray(value?.profiles)&&value.profiles.length>0;
+  let state;
+  try{state=JSON.parse(localStorage.getItem(slot));}catch(_){}
+  if(!validState(state)){try{state=JSON.parse(sessionStorage.getItem(slot));}catch(_){}}
   const read=()=>({qdrantUrl:$('qdrant-url').value,key:$('qdrant-key').value,useProxy:api.qdrantProxy.read(),collection:$('collection').value});
   if(!Array.isArray(state?.profiles)||!state.profiles.length){const id=crypto.randomUUID();state={active:id,profiles:[{id,name:cfg.profileName,...read()}]};}
   state.active=state.profiles.some(p=>p.id===state.active)?state.active:state.profiles[0].id;
   const current=()=>state.profiles.find(p=>p.id===state.active);
   window.RagProfiles={keyForUrl:()=>{try{return new URL(current().qdrantUrl).hostname===new URL($('qdrant-url').value).hostname?current().key||'':'';}catch(_){return '';}}};
   let switching=false;
-  function store(){if(switching)return;Object.assign(current(),read());sessionStorage.setItem(slot,JSON.stringify(state));}
+  function store(){
+    if(switching)return;
+    Object.assign(current(),read());
+    const serialized=JSON.stringify(state);
+    try{
+      localStorage.setItem(slot,serialized);
+      try{sessionStorage.removeItem(slot);}catch(_){}
+    }catch(_){
+      // Keep the connection usable when permanent browser storage is blocked.
+      try{sessionStorage.setItem(slot,serialized);}catch(_){}
+    }
+  }
   function render(){select.replaceChildren(...state.profiles.map(p=>new Option(p.name,p.id)));select.value=state.active;select.dispatchEvent(new Event('change',{bubbles:true}));remove.disabled=state.profiles.length===1;}
   function load(){
     switching=true;RagConsole.invalidate();
