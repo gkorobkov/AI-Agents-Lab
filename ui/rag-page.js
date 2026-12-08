@@ -50,7 +50,7 @@
   }
   function embeddingKey() {
     if (!providerSelect.value) return embeddingKeyField.value.trim();
-    return parent.OpenAIProviderProfiles.key();
+    return parent.OpenAIProviderProfiles.key(providerSelect.value);
   }
   function syncEmbeddingKeyDisplay() {
     embeddingKeyField.placeholder = providerSelect.value && embeddingKey() ? '••••••••' : '';
@@ -89,7 +89,7 @@
     if (providerSelect.value) parent.OpenAIProviderProfiles.change(providerSelect.value, 'update', {baseUrl:embeddingUrl.value.trim().replace(/\/+$/, '')});
   });
   embeddingKeyField.addEventListener('change', () => {
-    if (providerSelect.value) parent.OpenAIProviderProfiles.setKey(embeddingKeyField.value);
+    if (providerSelect.value) parent.OpenAIProviderProfiles.setKey(embeddingKeyField.value,providerSelect.value);
   });
   const embeddingSources = [providerSelect, embeddingUrl, embeddingKeyField, embeddingProxy.input];
   for (const source of embeddingSources) {
@@ -99,7 +99,7 @@
   window.addEventListener('ai-proxy:url-change', () => { if (embeddingProxy.read()) embeddingConnectionStatus(); });
   window.addEventListener('storage', event => {
     if (event.key === 'ai_openai_profiles') { refreshEmbeddingProviders(providerSelect.value); persist(); }
-    if (event.key === 'ai_openai_key' && providerSelect.value) {
+    if (event.key === 'ai_openai_provider_keys' && providerSelect.value) {
       embeddingKeyField.value = embeddingKey();
       syncEmbeddingKeyDisplay();
       embeddingConnectionStatus();

@@ -3390,9 +3390,19 @@ let openAIConfig = (() => {
   catch (_) { return normalizeOpenAIConfig(); }
 })();
 let responseParseEnabled = (localStorage.getItem('ai_response_parse_reply') ?? localStorage.getItem('ai_openai_parse_legacy_reply')) !== 'false';
-let openAIApiKey = localStorage.getItem('ai_openai_key') ?? sessionStorage.getItem('ai_openai_key') ?? '';
-localStorage.setItem('ai_openai_key', openAIApiKey);
-sessionStorage.removeItem('ai_openai_key');
+const OPENAI_PROVIDER_KEYS_SLOT = 'ai_openai_provider_keys';
+function readOpenAIProviderKeys() {
+  try { const keys = JSON.parse(localStorage.getItem(OPENAI_PROVIDER_KEYS_SLOT) || '{}'); return keys && typeof keys === 'object' && !Array.isArray(keys) ? keys : {}; }
+  catch (_) { return {}; }
+}
+function providerApiKey(id) { const keys=readOpenAIProviderKeys(); return Object.hasOwn(keys,id) && typeof keys[id]==='string' ? keys[id] : ''; }
+function storeProviderApiKey(id,value) {
+  if (!id) return;
+  const keys=readOpenAIProviderKeys();
+  if(value) keys[id]=value; else delete keys[id];
+  localStorage.setItem(OPENAI_PROVIDER_KEYS_SLOT,JSON.stringify(keys));
+}
+let openAIApiKey = '';
 let openAIContextStart = 0;
 let openAIConversationId = sessionStorage.getItem('ai_openai_conversation') || ('openai_' + Date.now().toString(36));
 sessionStorage.setItem('ai_openai_conversation', openAIConversationId);
@@ -3417,6 +3427,15 @@ if (!openAIProfiles.some(profile => profile.id === localStorage.getItem('ai_open
     localStorage.setItem('ai_openai_config', JSON.stringify(openAIConfig));
   }
 }
+// Migrate the formerly shared credential only to the active connection.
+if (localStorage.getItem(OPENAI_PROVIDER_KEYS_SLOT) === null) {
+  const legacyKey=localStorage.getItem('ai_openai_key') ?? sessionStorage.getItem('ai_openai_key') ?? '';
+  const activeId=localStorage.getItem('ai_openai_active_profile');
+  if (activeId && legacyKey) storeProviderApiKey(activeId,legacyKey);
+  else localStorage.setItem(OPENAI_PROVIDER_KEYS_SLOT,'{}');
+}
+localStorage.removeItem('ai_openai_key');sessionStorage.removeItem('ai_openai_key');
+openAIApiKey=providerApiKey(localStorage.getItem('ai_openai_active_profile'));
 function isServerOpenAIProfile(config = openAIConfig) {
   return !!config.serverProfile && CFG_OPENAI_PRESETS.some(profile => profile.serverProfile === config.serverProfile);
 }
@@ -3430,12 +3449,12 @@ function allOpenAIProfiles() {
 }
 window.OpenAIProviderProfiles = {
   active: () => localStorage.getItem('ai_openai_active_profile'),
-  key: () => openAIApiKey,
+  key: (id = localStorage.getItem('ai_openai_active_profile')) => providerApiKey(id),
   canDelete: id => openAIProfiles.length > 1 && !isDefaultOpenAIProvider(id),
-  setKey(value) {
-    openAIApiKey = value.trim();
-    localStorage.setItem('ai_openai_key', openAIApiKey);
-    syncOpenAIKeyAccess();
+  setKey(value,id = this.active()) {
+    if (!openAIProfiles.some(profile=>profile.id===id)) throw new Error('Профиль OpenAI API не найден.');
+    storeProviderApiKey(id,value.trim());
+    if(id===this.active()){openAIApiKey=providerApiKey(id);syncOpenAIKeyAccess();}
   },
   change(id, action, values = {}) {
     const profile = openAIProfiles.find(item => item.id === id);
@@ -3447,6 +3466,7 @@ window.OpenAIProviderProfiles = {
     if (action === 'delete') {
       if (!this.canDelete(id)) throw new Error('Этот профиль нельзя удалить.');
       openAIProfiles = openAIProfiles.filter(item => item.id !== id);
+      storeProviderApiKey(id,'');
       selected = '';
     } else if (action === 'clone') {
       if (openAIProfiles.length >= 15) throw new Error('Достигнут лимит профилей OpenAI API.');
@@ -3456,6 +3476,8 @@ window.OpenAIProviderProfiles = {
       selected = 'profile_' + crypto.randomUUID();
       const {serverProfile, ...config} = current;
       openAIProfiles.push({...config, id:selected, name:base + ' Копия ' + number});
+      // Cloning a connection is an explicit user action.
+      storeProviderApiKey(selected,providerApiKey(id));
     } else {
       if (values.name !== undefined && (!values.name || openAIProfiles.some(item => item.id !== id && item.name.toLowerCase() === values.name.toLowerCase()))) {
         throw new Error('Укажите уникальное имя профиля.');
@@ -3478,6 +3500,7 @@ function openAIRequestHeaders(config) {
 }
 function syncOpenAIKeyAccess() {
   const shared = isServerOpenAIProfile();
+  openAIApiKey=providerApiKey(localStorage.getItem('ai_openai_active_profile'));
   const field = document.getElementById('openai-api-key');
   field.closest('label').hidden = shared;
   document.getElementById('openai-base-url').closest('label').hidden = shared;
@@ -4285,7 +4308,7 @@ function commitOpenAISettings() {
   if (!isServerOpenAIProfile(cfg)) openAIApiKey = cfg.apiKey;
   responseParseEnabled = Boolean(cfg.parseLegacyReplyHtml);
   localStorage.setItem('ai_response_parse_reply', String(responseParseEnabled));
-  localStorage.setItem('ai_openai_key', openAIApiKey);
+  storeProviderApiKey(cfg.id,openAIApiKey);
   document.getElementById('openai-temperature').value = cfg.temperature;
   document.getElementById('openai-top-p').value = cfg.topP;
   document.getElementById('openai-max-completion-tokens').value = cfg.maxCompletionTokens;
@@ -4410,6 +4433,7 @@ function createOpenAIProfile(clone = false) {
   delete config.serverProfile;
   const profile = { ...config, id: 'profile_' + crypto.randomUUID(), name };
   openAIProfiles.push(profile);
+  if(clone && current) storeProviderApiKey(profile.id,providerApiKey(current.id));
   localStorage.setItem('ai_openai_profiles', JSON.stringify(openAIProfiles));
   renderOpenAIProfiles();
   document.getElementById('openai-profile-select').value = profile.id;
@@ -4452,6 +4476,7 @@ function loadOpenAIProfile(id) {
 function deleteOpenAIProfile() {
   const select = document.getElementById('openai-profile-select');
   if (!select.value || isDefaultOpenAIProvider(select.value)) return;
+  storeProviderApiKey(select.value,'');
   openAIProfiles = openAIProfiles.filter(profile => profile.id !== select.value);
   localStorage.setItem('ai_openai_profiles', JSON.stringify(openAIProfiles));
   select.value = '';
@@ -6768,7 +6793,7 @@ renderOpenAITools(openAIConfig.tools);
 document.getElementById('openai-api-key').addEventListener('input', event => {
   if (isServerOpenAIProfile()) return;
   openAIApiKey = event.target.value.trim();
-  localStorage.setItem('ai_openai_key', openAIApiKey);
+  storeProviderApiKey(localStorage.getItem('ai_openai_active_profile'),openAIApiKey);
 });
 document.getElementById('openai-settings').addEventListener('input', event => {
   if (event.target.id !== 'openai-profile-name') scheduleOpenAIAutosave();
