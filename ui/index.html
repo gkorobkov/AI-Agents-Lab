@@ -3450,7 +3450,7 @@ function allOpenAIProfiles() {
 window.OpenAIProviderProfiles = {
   active: () => localStorage.getItem('ai_openai_active_profile'),
   key: (id = localStorage.getItem('ai_openai_active_profile')) => providerApiKey(id),
-  canDelete: id => openAIProfiles.length > 1 && !isDefaultOpenAIProvider(id),
+  canDelete: id => openAIProfiles.length > 1 && !isDefaultOpenAIProvider(id) && !window.OpenAIAgents?.profiles.some(agent=>agent.providerId===id),
   setKey(value,id = this.active()) {
     if (!openAIProfiles.some(profile=>profile.id===id)) throw new Error('Профиль OpenAI API не найден.');
     storeProviderApiKey(id,value.trim());
@@ -4338,7 +4338,7 @@ function syncOpenAIProfileActions() {
   if (selected) localStorage.setItem('ai_openai_active_profile', selected);
   const shared = CFG_OPENAI_PRESETS.some(profile => profile.id === selected);
   if (remove) {
-    const protectedProvider = isDefaultOpenAIProvider(selected);
+    const protectedProvider = !window.OpenAIProviderProfiles.canDelete(selected);
     remove.disabled = !selected || protectedProvider;
     const label = protectedProvider ? 'profileDeleteProtected' : 'profileDeleteAction';
     remove.dataset.i18nTitle = label;
@@ -4475,7 +4475,7 @@ function loadOpenAIProfile(id) {
 }
 function deleteOpenAIProfile() {
   const select = document.getElementById('openai-profile-select');
-  if (!select.value || isDefaultOpenAIProvider(select.value)) return;
+  if (!select.value || !window.OpenAIProviderProfiles.canDelete(select.value)) return;
   storeProviderApiKey(select.value,'');
   openAIProfiles = openAIProfiles.filter(profile => profile.id !== select.value);
   localStorage.setItem('ai_openai_profiles', JSON.stringify(openAIProfiles));
