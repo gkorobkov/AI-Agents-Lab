@@ -10,6 +10,8 @@
   workspace.id = 'workspace';
   document.querySelector('body > header').after(workspace);
   const definitions = {
+    providers: ['OpenAI API · Управление провайдерами', 'OpenAI API · Providers'],
+    agents: ['AI Agents · Управление ИИ-агентами', 'AI Agents · Agent management'],
     rag: ['RAG · базы знаний', 'RAG · knowledge bases', 'rag.html'],
     chat: ['Чат', 'Chat'], settings: ['Настройки OpenAI API', 'OpenAI API settings'],
     labs: ['Лабы', 'Labs', 'labs.html'], tools: ['Библиотека Tools', 'Tool library', 'tools.html'], mcp: ['Библиотека MCP', 'MCP library', 'mcp.html'], help: ['Помощь', 'Help', 'documentation.html'], docs: ['Доки', 'Docs', 'docs.html'], documentation: ['Документация', 'Documentation', 'documentation.html']
@@ -99,6 +101,8 @@
   };
   const icon = paths => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${paths}</svg>`;
   const panelIcons = {
+    providers: icon('<path d="M3 4h18v6H3zM3 14h18v6H3z"/>'),
+    agents: icon('<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>'),
     chat: document.querySelector('[data-app-page="chat"] svg').outerHTML,
     labs: document.querySelector('[data-app-page="labs"] svg').outerHTML,
     settings: document.querySelector('#mode-settings-btn svg').outerHTML,
