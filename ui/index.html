@@ -4167,7 +4167,7 @@ function renderOpenAITools(tools = []) {
     row.toolAuth = tool.http?.auth;
     row.mcpMetadata = tool.mcp;
     row.toolHttpEndpoints = {alternativeUrl:tool.http?.alternativeUrl || '',useAlternativeUrl:!!tool.http?.useAlternativeUrl};
-  row.libraryMetadata = tool.adapter ? {adapter:tool.adapter} : {};
+  row.libraryMetadata = { ...(tool.adapter && {adapter:tool.adapter}), ...(tool.handler && {handler:tool.handler}) };
     if (tool.libraryId) row.libraryMetadata = {...row.libraryMetadata,libraryId:tool.libraryId,libraryTitle:tool.libraryTitle,libraryBase:tool.libraryBase,libraryOverrides:tool.libraryOverrides || []};
     row.innerHTML = `<label class="api-field"><span>${t('openaiToolName')}</span><input class="api-input" data-tool-field="name" maxlength="64" autocomplete="off" spellcheck="false"></label><label class="api-field"><span>${t('openaiToolDescription')}</span><input class="api-input" data-tool-field="description" autocomplete="off"></label><button class="cfg-btn tool-remove" type="button" title="${t('openaiRemoveTool')}" aria-label="${t('openaiRemoveTool')}">${toolTrashIcon()}</button><label class="api-field tool-definition-schema"><span>${t('openaiToolParameters')}</span><textarea class="api-textarea" data-tool-field="parameters" autocomplete="off" spellcheck="false"></textarea></label><div class="api-toggle-row"><span><strong>${t('openaiToolStrict')}</strong></span><label class="switch"><input type="checkbox" data-tool-field="strict"><span class="slider"></span></label></div>`;
     row.querySelector('[data-tool-field="name"]').value = tool.name || '';
@@ -4402,7 +4402,7 @@ function commitOpenAIProfileName() {
   } else {
     if (!commitOpenAISettings()) return;
     if (openAIProfiles.length >= 15) return setAutosaveStatus('openai-autosave-status', t('profileLimit'), 'error');
-    profile = { id: 'profile_' + Date.now().toString(36), name, ...openAIConfig };
+    profile = { ...openAIConfig, id: 'profile_' + crypto.randomUUID(), name };
     openAIProfiles = [profile, ...openAIProfiles];
   }
   localStorage.setItem('ai_openai_profiles', JSON.stringify(openAIProfiles));
@@ -4893,15 +4893,16 @@ showSuggestions(INITIAL_SUGGESTIONS);
 const WEBHOOK_HISTORY_MAX = CFG_WEBHOOK_HISTORY_MAX;
 
 let webhookHistory = (() => {
-  try { return JSON.parse(localStorage.getItem('n8n_wh_history') || '[]').filter(entry => entry?.url).map(entry => ({ url: entry.url, method: ['get','post'].includes(entry.method) ? entry.method : 'post', env: entry.env || getUrlType(entry.url), ts: Number(entry.ts) || Date.now() })); }
+  try { return JSON.parse(localStorage.getItem('n8n_wh_history') || '[]').filter(entry => entry?.url).map(entry => ({ id: entry.id || crypto.randomUUID(), name: entry.name || entry.url, url: entry.url, method: ['get','post'].includes(entry.method) ? entry.method : 'post', env: entry.env || getUrlType(entry.url), ts: Number(entry.ts) || Date.now() })); }
   catch { return []; }
 })();
 localStorage.setItem('n8n_wh_history', JSON.stringify(webhookHistory));
 
 function saveUrlToHistory(url) {
   if (!url || !url.startsWith('http')) return;
+  const previous = webhookHistory.find(entry => entry.url === url);
   webhookHistory = webhookHistory.filter(e => e.url !== url);
-  webhookHistory.unshift({ url, method: httpMethod, env: getUrlType(url), ts: Date.now() });
+  webhookHistory.unshift({ id: previous?.id || crypto.randomUUID(), name: previous?.name || url, url, method: httpMethod, env: getUrlType(url), ts: Date.now() });
   if (webhookHistory.length > WEBHOOK_HISTORY_MAX) webhookHistory.length = WEBHOOK_HISTORY_MAX;
   localStorage.setItem('n8n_wh_history', JSON.stringify(webhookHistory));
 }

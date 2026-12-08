@@ -23,7 +23,7 @@
           debugOpen: row.querySelector('.debug-block')?.open
         };
       });
-      sessionStorage.setItem(key, JSON.stringify({ version: 1, rows, contextStart: openAIContextStart, conversation: openAIConversationId, suggestions: recentSuggestions }));
+      sessionStorage.setItem(key, JSON.stringify({ version: 1, id: sessionId, agentId: transportMode === 'openai' ? window.OpenAIAgents?.active : undefined, webhookId: transportMode === 'webhook' ? webhookHistory.find(entry => entry.url === webhookUrl)?.id : undefined, rows, contextStart: openAIContextStart, conversation: openAIConversationId, suggestions: recentSuggestions }));
     } catch (_) {
       if (!storageErrorShown) {
         storageErrorShown = true;
