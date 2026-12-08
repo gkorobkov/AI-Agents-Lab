@@ -3970,6 +3970,7 @@ function readOpenAIForm() {
     toolChoice: document.getElementById('openai-tool-choice').value,
     forcedTool: document.getElementById('openai-forced-tool').value.trim(),
     parallelToolCalls: document.getElementById('openai-parallel-tools').checked,
+    structuredOutput: !!document.getElementById('openai-structured-output')?.checked,
     parseLegacyReplyHtml: responseParseEnabled,
     tools: [...document.querySelectorAll('.tool-definition')].map(row => ({
       ...(row.libraryMetadata || {}),
@@ -4502,6 +4503,7 @@ function buildOpenAIRequest(config, context, currentText) {
   messages.push(...context);
   if (currentText) messages.push({ role: 'user', content: currentText });
   const body = { model: config.model, messages, temperature: config.temperature, top_p: config.topP, max_completion_tokens: config.maxCompletionTokens, n: config.n };
+  if (config.structuredOutput) body.response_format = {type:'json_object'};
   if (config.toolsEnabled) {
     body.tools = config.tools.map(tool => { let parameters = {}; try { parameters = JSON.parse(tool.parameters); } catch (_) {} return { type: 'function', function: { name: tool.name, description: tool.description, parameters, strict: Boolean(tool.strict) } }; });
     body.tool_choice = config.toolChoice === 'function' ? { type: 'function', function: { name: config.forcedTool } } : config.toolChoice;

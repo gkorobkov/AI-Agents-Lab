@@ -106,5 +106,23 @@
   limits.append(summary,fetchLimits,result,raw); providers.append(limits);
   refreshProviders(); edit(selected);
   document.addEventListener('app:pagechange',refreshProviders);
+  const agents = host('agents');
+  const agentList = table(agents,['AI Agent','Provider','Model','Tools','MCP','RAG','Дочерние агенты','History','Structured Output']);
+  function editAgent(id) {
+    OpenAIAgents.activate(id); appWorkspace.openSettings('openai');
+    document.getElementById('openai-agent-panel').scrollIntoView({block:'nearest'});
+  }
+  function refreshAgents() {
+    agentList.replaceChildren();
+    for (const agent of OpenAIAgents.profiles) {
+      const config = agent.config, tools = config.toolsEnabled ? config.tools || [] : [];
+      const flags = [tools.length,tools.some(t=>t.mcp || t.handler?.type==='mcp'),tools.some(t=>t.handler?.type==='rag'),tools.some(t=>t.handler?.type==='agent'),config.includeContext,config.structuredOutput];
+      cells(agentList,[button(agent.name,()=>editAgent(agent.id)),allOpenAIProfiles().find(p=>p.id===agent.providerId)?.name,config.model,...flags.map(value=>value?'✓':'—')]);
+    }
+  }
+  agents.append(button('+ Добавить агента',()=>{editAgent(OpenAIAgents.active);document.querySelector('#openai-agent-panel [title="Добавить агента"]').click();}));
+  document.addEventListener('app:pagechange',refreshAgents);
+  window.addEventListener('agentchange',refreshAgents);
+  refreshAgents();
   window.ProviderManager={open(id){appWorkspace.open('providers');edit(id || OpenAIProviderProfiles.active());}};
 })();

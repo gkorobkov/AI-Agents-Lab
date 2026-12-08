@@ -2,7 +2,11 @@
 (() => {
   const $=id=>document.getElementById(id),copy=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
   if(!openAIFormInitialized)populateOpenAIForm();
-  const fields={model:'openai-model',systemPrompt:'openai-system-prompt',temperature:'openai-temperature',topP:'openai-top-p',maxCompletionTokens:'openai-max-completion-tokens',n:'openai-n',includeContext:'openai-context',toolsEnabled:'openai-tools-enabled',toolChoice:'openai-tool-choice',forcedTool:'openai-forced-tool',parallelToolCalls:'openai-parallel-tools'};
+  const output = document.createElement('label');
+  output.className='api-field';output.textContent='Structured Output · JSON Object';
+  const structured=document.createElement('input');structured.type='checkbox';structured.id='openai-structured-output';output.append(structured);
+  document.querySelector('#openai-settings .openai-prompt').after(output);
+  const fields={structuredOutput:structured.id,model:'openai-model',systemPrompt:'openai-system-prompt',temperature:'openai-temperature',topP:'openai-top-p',maxCompletionTokens:'openai-max-completion-tokens',n:'openai-n',includeContext:'openai-context',toolsEnabled:'openai-tools-enabled',toolChoice:'openai-tool-choice',forcedTool:'openai-forced-tool',parallelToolCalls:'openai-parallel-tools'};
   const keys=[...Object.keys(fields),'tools'];
   const pick=config=>({...Object.fromEntries(keys.map(key=>[key,copy(config[key])])),parameterDefaults:Object.fromEntries(Object.keys(fields).filter(key=>config.parameterDefaults?.[key]!==undefined).map(key=>[key,copy(config.parameterDefaults[key])])),parameterOverrides:Object.fromEntries(Object.keys(fields).filter(key=>config.parameterOverrides?.[key]!==undefined).map(key=>[key,copy(config.parameterOverrides[key])]))});
   let agents=[];
@@ -49,7 +53,7 @@
   while(node&&!node.classList.contains('api-note')){const next=node.nextElementSibling;panel.append(node);node=next;}
   connection.after(panel);
   for(const card of [connection,panel]){const shell=document.createElement('div');shell.className='connection-card-shell';card.before(shell);shell.append(card);}
-  function store(){localStorage.setItem('ai_openai_agents',JSON.stringify(agents));localStorage.setItem('ai_openai_active_agent',active);}
+  function store(){localStorage.setItem('ai_openai_agents',JSON.stringify(agents));localStorage.setItem('ai_openai_active_agent',active);window.dispatchEvent(new Event('agentchange'));}
   function capture(){const agent=agents.find(item=>item.id===active);if(agent){const config=readOpenAIForm();agent.providerId=config.id;agent.config=pick(config);}store();}
   let agentControl,providerControl;
   function render(){select.replaceChildren(...agents.map(item=>new Option(item.name,item.id)));select.value=active;remove.disabled=agents.length<=1;agentControl?.sync();store();}
