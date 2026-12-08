@@ -33,6 +33,12 @@
         <div class="fields two"><label><span data-i18n="docs">Официальная документация</span><div class="link-field"><input id="edit-docs" form="tool-form" type="url"><a id="open-docs" target="_blank" rel="noopener noreferrer" aria-label="Открыть документацию">↗</a></div></label><label><span data-i18n="provider">Сайт провайдера</span><div class="link-field"><input id="edit-provider" form="tool-form" type="url"><a id="open-provider" target="_blank" rel="noopener noreferrer" aria-label="Открыть сайт провайдера">↗</a></div></label></div>
       </section>
       <form id="tool-form" autocomplete="off">
+        <section><h3>Handler</h3><div class="fields two">
+          <label><span>Тип обработчика</span><select id="handler-type"><option value="http">HTTP Request</option><option value="manual">Manual Response</option><option value="webhook">Webhook</option><option value="javascript">JavaScript</option><option value="agent">AI Agent</option><option value="mcp">MCP</option><option value="rag">RAG</option></select></label>
+          <label id="handler-target-label"><span id="handler-target-caption">Target</span><input id="handler-target" list="handler-targets"><datalist id="handler-targets"></datalist></label>
+          <label id="handler-code-label"><span>JavaScript · input, log(value), await http(url)</span><textarea id="handler-code" spellcheck="false"></textarea></label>
+          <label id="handler-urls-label"><span>Разрешённые HTTPS URL для GET · один адрес на строку</span><textarea id="handler-urls"></textarea></label>
+        </div></section>
         <section>
           <h3><span>1</span> <span data-i18n="definition">Описание</span></h3>
           <div class="fields two"><label><span data-i18n="name">Имя функции для LLM модели</span><input id="edit-name" required pattern="[a-zA-Z0-9_-]{1,64}" spellcheck="false"></label><label><span data-i18n="title">Название в библиотеке</span><input id="edit-title" required maxlength="120"></label></div>

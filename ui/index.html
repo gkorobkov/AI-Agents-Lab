@@ -30,6 +30,10 @@ const CFG_PANEL_HISTORY_LIMIT = 10;
 // First entry is the initial window mode (unless saved in this browser); array order controls switching.
 const CFG_PANEL_LAYOUT_ORDER = ['single', 'right', 'left'];
 // Navigation order in the application header and window headers.
+const CFG_HANDLER_TIMEOUT_MS = 30000;
+const CFG_AGENT_MAX_DEPTH = 4;
+const CFG_AGENT_MAX_STEPS = 20;
+const CFG_TRACE_LIMIT = 128;
 const CFG_HEADER_NAV_ORDER = ['help', 'docs', 'chat', 'labs', 'tools', 'mcp', 'rag'];
 
 // Initial suggestion chips shown before first message
@@ -4080,6 +4084,9 @@ function buildToolHttpRequest(tool, call) {
 }
 function attachToolHttpRunner(row, input, call, turn) {
   const tool = turn.config.tools.find(item => item.name === call.function?.name);
+  if (tool && (tool.handler || (!tool.mcp && !tool.http?.url))) {
+    ToolExecution.attach(row,input,call,turn,tool); return;
+  }
   if (tool?.mcp) { window.attachMcpRunner?.(row, input, call, turn, tool); return; }
   if (!tool?.http?.url) return;
   const box = document.createElement('div'); box.className = 'tool-http-runner';
@@ -7066,6 +7073,7 @@ function acceptConsent() {
 <script src="app-navigation.js?v=1.6.8"></script>
 <script src="compact-select.js?v=1.6.8"></script>
 <script src="openai-agent-profiles.js?v=1.6.8"></script>
+<script src="tool-execution.js?v=1.6.8"></script>
 <script src="management.js?v=1.6.8"></script>
 <script src="openai-field-help.js?v=1.6.8"></script>
 </body>

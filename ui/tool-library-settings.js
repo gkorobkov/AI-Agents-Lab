@@ -88,7 +88,7 @@
     const title=document.createElement('strong'); title.textContent=tool.libraryTitle || tool.libraryId;
     const info=document.createElement('p'); info.textContent=text('Отдельная копия заготовки. По умолчанию используются готовые значения. Для изменения отметьте только нужное поле.','Independent preset copy. Ready-made values are used by default. Check only the fields you want to change.');
     const description=document.createElement('p'); description.textContent=tool.description;
-    const endpoint=document.createElement('code'); endpoint.textContent=(tool.http?.method || 'GET')+' '+ToolLibrary.resolveHttpUrl(tool.http);
+    const endpoint=document.createElement('code'); endpoint.textContent=tool.handler && tool.handler.type!=='http' ? tool.handler.type+' '+(tool.handler.target||'') : (tool.http?.method || 'GET')+' '+ToolLibrary.resolveHttpUrl(tool.http);
     const detach=document.createElement('button'); detach.type='button'; detach.className='cfg-btn'; detach.textContent=text('Сделать полностью редактируемой','Make fully editable');
     detach.onclick=()=>{
       const tools=readOpenAIForm().tools, index=[...document.querySelectorAll('.tool-definition')].indexOf(row);

@@ -35,6 +35,13 @@
     if (!httpOnly && !tool.description?.trim()) throw new Error('Describe what the function does for the model.');
     const schema = JSON.parse(tool.parameters);
     if (!schema || schema.type !== 'object' || !schema.properties || typeof schema.properties !== 'object' || Array.isArray(schema.properties)) throw new Error('Parameters must be an object JSON Schema with properties.');
+    if (!httpOnly && tool.handler && tool.handler.type!=='http') {
+      const {type,target,code}=tool.handler;
+      if (!['manual','webhook','javascript','agent','mcp','rag'].includes(type)) throw Error('Unknown handler');
+      if (['webhook','agent','mcp','rag'].includes(type) && !target) throw Error('Handler target is required');
+      if (type==='javascript' && !code?.trim()) throw Error('JavaScript code is required');
+      return schema;
+    }
     const url = new URL(resolveHttpUrl(tool.http));
     if (!['https:', 'http:'].includes(url.protocol) || url.username || url.password) throw new Error('Use an HTTP(S) URL without embedded credentials.');
     if (!['GET', 'POST'].includes(tool.http.method)) throw new Error('Choose GET or POST.');
@@ -160,8 +167,8 @@
     const schema = validate(record.tool);
     if (typeof record.tool.parameters !== 'string' || Object.values(schema.properties).some(spec => !spec || typeof spec !== 'object' || Array.isArray(spec))) throw new Error('parameters: свойства должны содержать объекты JSON Schema.');
     if (schema.required !== undefined && (!Array.isArray(schema.required) || !schema.required.every(key => typeof key === 'string' && Object.hasOwn(schema.properties, key)))) throw new Error('parameters.required: нужны имена существующих аргументов.');
-    if (!Array.isArray(record.tool.http.mappings || [])) throw new Error('HTTP mappings: нужен массив параметров.');
-    (record.tool.http.mappings || []).forEach((item, index) => {
+    if (!Array.isArray(record.tool.http?.mappings || [])) throw new Error('HTTP mappings: нужен массив параметров.');
+    (record.tool.http?.mappings || []).forEach((item, index) => {
       if (!item || typeof item.key !== 'string' || typeof item.value !== 'string') throw new Error('HTTP mappings[' + index + '] (' + (item?.key || '?') + '): нужны строковые key и value. Для аргумента модели задайте value: "{{имя_аргумента}}"; testValue используется только для проверки.');
     });
     return clone(record);

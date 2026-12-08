@@ -412,8 +412,8 @@
     const collection=name&&suffix!=='/collections/aliases'?decodeURIComponent(name):undefined;
     return request(ctx.base,path,method,body,{'api-key':ctx.key},ctx.useProxy,signal,channel,{collection,raw});
   };
-  async function collectionVector(ctx,field) {
-    const info = await qdrant(ctx, '');
+  async function collectionVector(ctx,field,signal) {
+    const info = await qdrant(ctx, '', 'GET', undefined, signal);
     const vectors = info.config?.params?.vectors;
     const name = $(field).value.trim();
     const unnamed = Number.isInteger(vectors?.size);
@@ -455,7 +455,7 @@
     embeddingQueue = task.catch(() => {});
     return task;
   }
-  async function embedTexts(texts, vector, {modelField, channel, prefix = $(modelField.replace(/-model$/,'-prefix'))?.value ?? ''}) {
+  async function embedTexts(texts, vector, {modelField, channel, signal=controller?.signal, prefix = $(modelField.replace(/-model$/,'-prefix'))?.value ?? ''}) {
     const key = embeddingKey(), model = $(modelField).value.trim();
     const identity = embeddingIdentity(modelField);
     if (providerSelect.value && !key) throw fieldError('neuraldeep-key', 'Укажите API-ключ в настройках OpenAI API.');
@@ -473,7 +473,7 @@
         return embedding;
       });
     };
-    const signal = controller?.signal, base = embeddingBaseUrl(), proxy = embeddingProxy.read();
+    const base = embeddingBaseUrl(), proxy = embeddingProxy.read();
     const collection = channel ? undefined : $('collection').value.trim();
     return scheduleEmbedding(() => request(base, '/embeddings', 'POST', {model, input:texts.map(text => prefix + text)}, {Authorization:'Bearer ' + key}, proxy, signal, channel, {collection,verify}), signal);
   }
@@ -1128,5 +1128,15 @@
     } catch(error) { if(generation!==window.RagConsole?.epoch)return;window.RagConsole?.connectionFailed(); throw error; }
   }, cfg.timeoutMs, $('check-cluster'));
   const measureEmbedding = (modelField, channel) => embedTexts(['test'],null,{modelField,channel});
-  window.RagWorkbench = {get documentTotal() { return documentTotal; }, loadModels,refreshEmbeddingProviders,get signal() { return controller?.signal; }, cancel: () => controller?.abort(), run, context, qdrant, readPoint:read, loadPoint, browse, resetRecords, refreshAfterMutation, clearEditor, clearCreateDocument, persist, status, pointId, checkCluster, fetchCollections, qdrantProxy, operationValue, embeddingDefault, defaultVectorName:saved.vectorName, embeddingIdentity, measureEmbedding, copyJson};
+  async function retrieve(collection,args,signal) {
+    const ctx=context(false);
+    if (!collection || !args.query?.trim()) throw Error('Нужны коллекция и query.');
+    ctx.collection=collection;ctx.path='/collections/'+encodeURIComponent(collection);
+    const limit=args.limit ?? integer('top-k','Top K',100);
+    if (!Number.isInteger(limit)||limit<1||limit>100) throw Error('limit: 1–100');
+    const vector=await collectionVector(ctx,'search-vector',signal);
+    const [embedding]=await embedTexts([args.query],vector,{modelField:'search-model',signal});
+    return (await qdrant(ctx,'/points/query','POST',{query:embedding,limit,with_payload:true,...(vector.name?{using:vector.name}:{})},signal)).points;
+  }
+  window.RagWorkbench = {retrieve,get documentTotal() { return documentTotal; }, loadModels,refreshEmbeddingProviders,get signal() { return controller?.signal; }, cancel: () => controller?.abort(), run, context, qdrant, readPoint:read, loadPoint, browse, resetRecords, refreshAfterMutation, clearEditor, clearCreateDocument, persist, status, pointId, checkCluster, fetchCollections, qdrantProxy, operationValue, embeddingDefault, defaultVectorName:saved.vectorName, embeddingIdentity, measureEmbedding, copyJson};
 })();

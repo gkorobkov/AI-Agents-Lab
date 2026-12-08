@@ -37,9 +37,22 @@
   const testValuesByTool = new Map();
   const fields = { title:'edit-title', docsUrl:'edit-docs', providerUrl:'edit-provider' };
   function status(message, error = false) { $('page-status').textContent = message; $('page-status').classList.toggle('error', error); }
+  function handlerFields() {
+    const type=$('handler-type').value;
+    $('handler-code-label').hidden=$('handler-urls-label').hidden=type!=='javascript';
+    const labels={webhook:'Webhook URL',agent:'Agent ID',rag:'Коллекция Qdrant',mcp:'MCP server ID / tool name'};
+    $('handler-target-label').hidden=!labels[type]; $('handler-target-caption').textContent=labels[type]||'Target';
+    const options=type==='agent' ? (parent.OpenAIAgents?.profiles || []).map(a=>new Option(a.name,a.id)) : [];
+    $('handler-targets').replaceChildren(...options);
+  }
+  $('handler-type').addEventListener('change',handlerFields);
   function readDraft() {
     const next = clone(draft);
     Object.entries(fields).forEach(([key, id]) => { next[key] = $(id).value.trim(); });
+    const type=$('handler-type').value;
+    next.tool.handler={type};
+    if (['mcp','webhook','rag','agent'].includes(type)) next.tool.handler.target=$('handler-target').value.trim();
+    if(type==='javascript') Object.assign(next.tool.handler,{code:$('handler-code').value,urls:$('handler-urls').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean)});
     next.tool.name = $('edit-name').value.trim();
     next.tool.description = $('edit-description').value.trim();
     delete next.summary;
@@ -180,6 +193,9 @@
     try { sessionStorage.setItem('ai_tools_selected', record.id); } catch (_) {}
     draft = clone(record); draft.tool.http ||= { url:'', method:'GET', mappings:[], body:'' }; draft.tool.http.auth ||= { placement:'none', name:'', prefix:'', secretId:lib.newId() };
     draft.tool.http.auth.secretId ||= lib.newId();
+    const handler=draft.tool.handler || {type:'http'};
+    $('handler-type').value=handler.type; $('handler-target').value=handler.target||'';
+    $('handler-code').value=handler.code??'return input;'; $('handler-urls').value=(handler.urls||[]).join('\n'); handlerFields();
     Object.entries(fields).forEach(([key, id]) => { $(id).value = draft[key] || ''; });
     $('tool-title').textContent = draft.title || tr('Новый инструмент', 'New tool');
     $('tool-kind').textContent = draft.builtin ? tr('ПРЕДУСТАНОВКА', 'BUILT-IN') : tr('ВАШ ИНСТРУМЕНТ', 'CUSTOM TOOL');
