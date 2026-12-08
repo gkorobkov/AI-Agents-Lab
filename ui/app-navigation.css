@@ -24,7 +24,9 @@ html[data-theme="light"] { --header-control-color: #008575; }
 #workspace .welcome { position: relative; top: auto; left: auto; transform: none; margin: 0 auto auto; flex-shrink: 0; max-width: 540px; }
 #workspace .transport-settings-panel { position: static; width: 100%; min-height: 0; flex: 1; grid-template-columns: minmax(0, 1fr); padding: 12px; transition: none; }
 #workspace .transport-settings-panel.open { height: auto; max-height: none; overflow-y: auto; box-shadow: none; }
-#workspace #openai-settings { min-width: 0; max-width: 100%; overflow-x: hidden; scrollbar-gutter: stable; }
+#workspace #openai-settings { min-width: 0; max-width: 100%; overflow-x: hidden; scrollbar-gutter: stable; padding: 16px; background: var(--bg); box-sizing: border-box; }
+#workspace #openai-settings .api-settings-head { padding: 10px 12px; margin: 0 0 10px; border: 1px solid var(--border); border-radius: 4px; background: var(--surface); }
+@media (max-width:640px) { #workspace #openai-settings { padding: 10px; } }
 #openai-settings .request-preview-content { grid-template-columns: minmax(0, 1fr); min-width: 0; }
 #openai-settings .request-preview-content > *, #openai-settings .request-preview-line > * { min-width: 0; max-width: 100%; }
 #openai-settings .request-preview-code { width: 100%; white-space: pre-wrap; overflow-wrap: anywhere; scrollbar-gutter: stable; }

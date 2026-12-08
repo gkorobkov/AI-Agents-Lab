@@ -154,7 +154,7 @@
   new MutationObserver(syncProviderActions).observe(providerSelect,{childList:true});
   window.addEventListener('storage',event=>{if(event.key==='ai_openai_active_profile') syncProviderActions();});
   syncProviderActions();
-  const embeddingDocs=el('a','Описание →');
+  const embeddingDocs=el('a','Векторизация: описание →');
   embeddingDocs.href='docs.html#embeddings';
   embeddingDocs.target='_blank';
   embeddingDocs.rel='noopener';
