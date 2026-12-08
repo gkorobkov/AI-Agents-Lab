@@ -1,0 +1,11 @@
+.management-panel {padding: 8px; overflow: auto; height: 100%; box-sizing: border-box}
+.management-panel table {width:100%; border-collapse:collapse; font:inherit}
+.management-panel th,.management-panel td {padding:4px 6px; text-align:left; border-bottom:1px solid var(--border); overflow-wrap:anywhere}
+.management-panel th {color:var(--muted)}
+.management-panel .settings-field-grid {display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px}
+.management-panel .api-field {min-width:0}
+.management-panel input:not([type=checkbox]) {width:100%;box-sizing:border-box}
+.management-panel [role=status] {min-height:1.4em}
+.management-panel button {cursor:pointer}
+@media(max-width:640px){.management-panel .settings-field-grid{grid-template-columns:1fr}}
+
