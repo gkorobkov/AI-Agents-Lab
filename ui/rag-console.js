@@ -321,10 +321,12 @@
     renderModelList();
     embeddingReady=state==='ready';renderConnection();
   });
+  const manageProvider=el('button','Настройки провайдера');manageProvider.type='button';manageProvider.className='cfg-btn';
+  manageProvider.onclick=()=>parent.ProviderManager ? parent.ProviderManager.open(providerSelect.value) : window.open('./?page=providers','_blank','noopener');
   for (const card of [
     {title:'RAG-система', help:'Профиль Qdrant хранит адрес, API-ключ и маршрут подключения к векторной базе. Кнопки рядом со списком управляют локальным профилем.', links:[$('qdrant-cloud')], profile:provider, url:$('qdrant-url'), key:$('qdrant-key'), connection:qdrantList},
-    {title:'OpenAI API', help:'Изменения сохранённого профиля применяются везде, где он выбран. API-ключ хранится отдельно для каждого профиля OpenAI API.', links:[embeddingDocs], profile:providerProfile, url:$('neuraldeep-url'), key:$('neuraldeep-key'), connection:embeddingModels}
-  ]) connections.append(ProviderPanel.create({...card, helpControl, className:'rag-settings-fields'}));
+    {title:'OpenAI API', help:'Изменения сохранённого профиля применяются везде, где он выбран. API-ключ хранится отдельно для каждого профиля OpenAI API.', links:[embeddingDocs,manageProvider], profile:providerProfile, url:$('neuraldeep-url'), key:$('neuraldeep-key'), connection:embeddingModels}
+  ].reverse()) connections.append(ProviderPanel.create({...card, helpControl, className:'rag-settings-fields'}));
   const rateBox=el('div',undefined,'rag-rate-limit');
   const rateHeader=el('div',undefined,'rag-rate-header');
   const rateHeading=el('h3','Лимит запросов Embedding API');
