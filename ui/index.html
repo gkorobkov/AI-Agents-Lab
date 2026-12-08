@@ -3653,6 +3653,7 @@ function updateComposerDestination() {
 }
 function updateTransportUI() {
   document.body.dataset.transport = transportMode;
+  window.dispatchEvent(new Event('destinationchange'));
   renderSuggestionMenu();
   document.getElementById('transport-toggle').dataset.value = transportMode;
   document.getElementById('transport-select-value').textContent = transportMode === 'openai' ? 'OpenAI API' : transportMode === 'demo' ? t('demoMode') : 'Webhook';
@@ -4907,6 +4908,7 @@ function saveUrlToHistory(url) {
   const previous = webhookHistory.find(entry => entry.url === url);
   webhookHistory = webhookHistory.filter(e => e.url !== url);
   webhookHistory.unshift({ id: previous?.id || crypto.randomUUID(), name: previous?.name || url, url, method: httpMethod, env: getUrlType(url), ts: Date.now() });
+  window.dispatchEvent(new Event('destinationchange'));
   if (webhookHistory.length > WEBHOOK_HISTORY_MAX) webhookHistory.length = WEBHOOK_HISTORY_MAX;
   localStorage.setItem('n8n_wh_history', JSON.stringify(webhookHistory));
 }

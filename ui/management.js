@@ -124,5 +124,32 @@
   document.addEventListener('app:pagechange',refreshAgents);
   window.addEventListener('agentchange',refreshAgents);
   refreshAgents();
+  const destination = element('select',undefined,'api-input');
+  destination.id='chat-destination'; destination.setAttribute('aria-label','AI Agent / Webhook');
+  document.getElementById('header-transport-toggle').after(destination);
+  function refreshDestinations(){
+    const group = label => {const node=element('optgroup');node.label=label;destination.append(node);return node;};
+    destination.replaceChildren();
+    const ai=group('AI Agents'),hooks=group('Webhooks');
+    for(const agent of OpenAIAgents.profiles){
+      const provider=allOpenAIProfiles().find(p=>p.id===agent.providerId);
+      ai.append(new Option([agent.name,provider?.name,agent.config.model].filter(Boolean).join(' · '),'agent/'+agent.id));
+    }
+    const current=webhookHistory.find(entry=>entry.url===webhookUrl);
+    if(!current)hooks.append(new Option(webhookUrl||'Настроить Webhook','webhook'));
+    for(const entry of webhookHistory)hooks.append(new Option(entry.method.toUpperCase()+' · '+entry.name,'hook/'+entry.id));
+    group('Лаборатория').append(new Option('Stub','demo'));
+    destination.value=transportMode==='openai'?'agent/'+OpenAIAgents.active:transportMode==='demo'?'demo':current?'hook/'+current.id:'webhook';
+  }
+  destination.onchange=()=>{
+    const [kind,id]=destination.value.split('/');
+    if(kind==='agent'){setTransport('openai');OpenAIAgents.activate(id);}
+    else if(kind==='demo')setTransport('demo');
+    else {setTransport('webhook');if(id)selectHistoryUrl(webhookHistory.find(entry=>entry.id===id));else if(!webhookUrl)appWorkspace.openSettings('webhook');}
+    refreshDestinations();
+  };
+  window.addEventListener('agentchange',refreshDestinations);
+  window.addEventListener('destinationchange',refreshDestinations);
+  refreshDestinations();
   window.ProviderManager={open(id){appWorkspace.open('providers');edit(id || OpenAIProviderProfiles.active());}};
 })();

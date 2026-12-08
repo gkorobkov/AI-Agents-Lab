@@ -9,3 +9,5 @@
 .management-panel button {cursor:pointer}
 @media(max-width:640px){.management-panel .settings-field-grid{grid-template-columns:1fr}}
 
+body:has(#chat-destination) :is(#header-transport-toggle,#composer-destination #transport-toggle) {display:none!important}
+#chat-destination {width:auto;max-width:min(40vw,25rem);min-width:5rem;font:inherit}
