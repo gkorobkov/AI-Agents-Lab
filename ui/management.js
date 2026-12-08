@@ -82,6 +82,28 @@
   };
   form.append(grid,save,button('+ Добавить',()=>{edit('');name.focus();}),remove,status);
   providers.append(form);
+  const limits = element('details'), summary = element('summary','API Limits · NeuralDeep');
+  const raw = element('pre'), result = element('div'); result.setAttribute('role','status');
+  let pendingLimits;
+  const fetchLimits = button('Получить лимиты', async () => {
+    pendingLimits?.abort();
+    const controller = new AbortController();
+    pendingLimits = controller; raw.replaceChildren(); result.textContent='Загрузка…';
+    try {
+      const endpoint = new URL('/v1/limits',url.value);
+      if (endpoint.origin !== new URL(CFG_OPENAI_PROVIDERS.find(p=>p.id==='profile_neuraldeep').baseUrl).origin) throw Error('Выберите NeuralDeep.');
+      const response = await LocalProxyTransport.fetch(endpoint.href,{method:'GET',headers:{Authorization:'Bearer '+providerApiKey(selected)},credentials:'omit',redirect:'error',signal:AbortSignal.any([controller.signal,AbortSignal.timeout(15000)])},proxy.checked);
+      const data = await response.json();
+      if (controller.signal.aborted) return;
+      JsonViewer.renderTree(raw,JSON.stringify(safeRequestLogValue(data)));
+      result.textContent='HTTP '+response.status;
+    } catch (error) {if (!controller.signal.aborted) result.textContent=error.message;}
+  });
+  form.addEventListener('providerchange',()=>{
+    pendingLimits?.abort(); raw.replaceChildren(); result.textContent='';
+    limits.hidden = url.value.replace(/\/$/,'') !== CFG_OPENAI_PROVIDERS.find(p=>p.id==='profile_neuraldeep').baseUrl;
+  });
+  limits.append(summary,fetchLimits,result,raw); providers.append(limits);
   refreshProviders(); edit(selected);
   document.addEventListener('app:pagechange',refreshProviders);
   window.ProviderManager={open(id){appWorkspace.open('providers');edit(id || OpenAIProviderProfiles.active());}};
