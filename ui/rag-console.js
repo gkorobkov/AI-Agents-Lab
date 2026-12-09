@@ -40,8 +40,9 @@
   document.querySelector('.rag-intro').remove();
   const heading=document.querySelector('.rag-heading'),headingTitle=heading.querySelector('h1');
   headingTitle.innerHTML='RAG <span>· Управление базами знаний</span>';
-  const bar=el('div',undefined,'rag-console-bar');
-  const connection=el('button',undefined,'rag-connection-state api-help');
+  headingTitle.classList.add('panel-heading-title');
+  const bar=el('div',undefined,'panel-heading rag-console-bar');
+  const connection=el('button',undefined,'panel-connection-state rag-connection-state api-help');
   connection.type='button';
   connection.dataset.helpPath='Qdrant · Подключение';
   FieldHelp.attach(connection);
@@ -60,12 +61,9 @@
     if(connection.hasAttribute('aria-describedby')) FieldHelp.show(connection);
   }
   setConnection('offline','Нет подключения. Откройте настройки RAG и проверьте подключение к кластеру.');
-  const settingsToggle=button('',()=>setSettings(settings.hidden));
+  const settingsToggle=ProviderPanel.settingsButton('Настройки RAG','rag-settings');
   settingsToggle.id='rag-settings-toggle';
-  settingsToggle.title='Настройки RAG';
-  settingsToggle.setAttribute('aria-label','Настройки RAG');
-  settingsToggle.setAttribute('aria-controls','rag-settings');
-  settingsToggle.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2h5l.5 3 2 1.2 2.8-1 2.5 4.3L20 11.4v2.2l2.3 1.9-2.5 4.3-2.8-1-2 1.2-.5 3h-5L9 20l-2-1.2-2.8 1-2.5-4.3L4 13.6v-2.2L1.7 9.5l2.5-4.3 2.8 1L9 5Z" transform="translate(0 -.5)"/><circle cx="12" cy="12" r="3.5"/></svg>';
+  settingsToggle.onclick=()=>setSettings(settings.hidden);
   function setSettings(open){settings.hidden=!open;headingTitle.setAttribute('aria-expanded',String(open));settingsToggle.setAttribute('aria-expanded',String(open));try{sessionStorage.setItem('ai_rag_settings_open',String(open));}catch(_){}}
   headingTitle.tabIndex=0;
   headingTitle.setAttribute('role','button');
@@ -76,7 +74,7 @@
   settings.id='rag-settings';
   settings.setAttribute('aria-label','Настройки RAG');
   bar.after(settings);
-  const settingsGroup=el('div',undefined,'rag-settings-group');bar.before(settingsGroup);settingsGroup.append(bar,settings);
+  const settingsGroup=el('div',undefined,'panel-frame rag-settings-group');bar.before(settingsGroup);settingsGroup.append(bar,settings);
   const provider=$('provider').closest('label');
   for (const child of [...provider.childNodes]) if (child.nodeType===Node.TEXT_NODE) child.remove();
   provider.classList.add('rag-provider-control');
@@ -92,67 +90,24 @@
   const providerNotice=el('p','Этот профиль используется в Chat.','hint rag-provider-usage');
   const providerProfile=el('div',undefined,'rag-shared-profile');
   providerProfile.append(providerControl,providerNotice);
-  function changeProfile(action, values) {
-    try {
-      const id=sharedProfiles.change(providerSelect.value,action,values);
-      api.refreshEmbeddingProviders(id);
-      providerSelect.dispatchEvent(new Event('change',{bubbles:true}));
-    } catch (error) { api.status(error.message,true); }
-  }
-  function profileAction(title, icon, action) {
-    const control=iconButton(title,icon,action);
-    providerActions.append(control);
-    return control;
-  }
-  const renameProfile=profileAction('Переименовать профиль OpenAI API',pencil,()=>{
-    const name=el('input');
-    name.value=providerSelect.selectedOptions[0].textContent;
-    name.setAttribute('aria-label','Имя профиля OpenAI API');
-    embeddingProviderLabel.hidden=true;
-    providerControl.prepend(name);
-    function finish(save) {
-      if (!name.isConnected) return;
-      name.remove();
-      embeddingProviderLabel.hidden=false;
-      if (save && name.value.trim() !== providerSelect.selectedOptions[0].textContent) changeProfile('update',{name:name.value.trim()});
-    }
-    name.addEventListener('blur',()=>finish(true));
-    name.addEventListener('keydown',event=>{
-      if (event.key!=='Enter' && event.key!=='Escape') return;
-      event.preventDefault();
-      finish(event.key==='Enter');
-      renameProfile.focus();
-    });
-    name.focus();name.select();
-  });
-  const cloneProfile=profileAction('Клонировать профиль OpenAI API','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>',()=>changeProfile('clone'));
-  const deleteProfile=profileAction('Удалить профиль OpenAI API',trash,()=>{
-    const id=providerSelect.value;
-    const dialog=el('dialog',undefined,'rag-confirm-dialog');
-    const message=el('p','Удалить общий профиль «'+providerSelect.selectedOptions[0].textContent+'»?');
-    const actions=el('div',undefined,'actions');
-    const cancel=button('Отмена',()=>dialog.close());
-    cancel.autofocus=true;
-    actions.append(cancel,button('Удалить',()=>{
-      dialog.close();
-      if (providerSelect.value===id) changeProfile('delete');
-    },true));
-    dialog.setAttribute('aria-label','Удаление профиля OpenAI API');
-    dialog.append(message,actions);
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    document.body.append(dialog);
-    dialog.showModal();
-  });
+  const providerGear=ProviderPanel.settingsButton('Открыть настройки провайдера');
+  providerGear.onclick=()=>parent.appWorkspace.openSettings('openai',{profile:providerSelect.value,sourceWindow:window});
+  providerActions.append(providerGear);
   function syncProviderActions() {
     const id=providerSelect.value;
-    renameProfile.disabled=cloneProfile.disabled=!id;
-    deleteProfile.disabled=!id || !sharedProfiles.canDelete(id);
-    providerNotice.classList.toggle('is-inactive',!id || id!==sharedProfiles.active());
+    providerGear.disabled=!id;
+    providerNotice.classList.toggle('is-inactive',!id || id!==(parent.OpenAIAgents?.activeProvider ?? sharedProfiles.active()));
   }
   providerControl.append(embeddingProviderLabel,providerActions);
+  $('neuraldeep-url').readOnly=true;
+  $('neuraldeep-url').classList.add('connection-readonly');
+  $('neuraldeep-key').closest('label').hidden=true;
+
   providerSelect.addEventListener('change',syncProviderActions);
   new MutationObserver(syncProviderActions).observe(providerSelect,{childList:true});
-  window.addEventListener('storage',event=>{if(event.key==='ai_openai_active_profile') syncProviderActions();});
+  window.addEventListener('storage',event=>{
+    if (['ai_openai_active_profile','ai_openai_active_agent','ai_openai_agents'].includes(event.key)) syncProviderActions();
+  });
   syncProviderActions();
   const embeddingDocs=el('a','Описание →');
   embeddingDocs.href='docs.html#embeddings';
@@ -174,48 +129,24 @@
   const qdrantResource=el('div',undefined,'connection-resource');collectionChoice.hidden=true;$('collection').removeAttribute('list');
   function createLogs(anchor, channel, {retainAll = false, collection, includeChannel} = {}) {
     const entries=[];
-    let logHost, logList, filter, primaryUrl='', expanded=new Set(), displayedCollection;
-    const render=()=>{
-      const query=filter.value.trim().toLowerCase();
-      const currentName=collection?.();
-      const scoped=collection?entries.filter(entry=>(includeChannel && entry.channel===includeChannel) || (currentName && entry.collection===currentName)):entries;
-      const visible=scoped.filter(entry=>HttpDebug.clean(entry.request.url).toLowerCase().includes(query));
-      logList.replaceChildren(...visible.map(entry=>{
-        const row=HttpDebug.record(entry,()=> 'ru',{open:expanded.has(entry)});
-        row.addEventListener('toggle',()=>{if(row.open)expanded.add(entry);else expanded.delete(entry);});
-        return row;
-      }));
-      if (!visible.length) logList.append(el('p',scoped.length?'Запросы с таким URL не найдены.':'Запросов пока нет.','hint'));
-    };
+    let primaryUrl='', displayedCollection;
     const logs=button('view logs',null);
-    logs.classList.add('http-debug-log-link');
-    FieldHelp.attach(logs,()=>{
-      logHost=el('div',undefined,'http-debug-log');
-      const label=el('label','View logs','http-debug-filter help-parameter-path');
-      filter=el('input');
-      filter.type='search';filter.placeholder='Фильтр по URL';filter.setAttribute('aria-label','Фильтр по URL');
-      displayedCollection=collection?.();
-      filter.value=collection?'':HttpDebug.clean(primaryUrl || entries[0]?.request.url || '');
-      filter.addEventListener('input',render);
-      const clearFilter=button('Сбросить',()=>{filter.value='';render();filter.focus();});
-      clearFilter.title='Очистить фильтр URL';clearFilter.setAttribute('aria-label',clearFilter.title);
-      clearFilter.classList.add('http-debug-log-clear');
-      label.append(filter);
-      logList=el('div',undefined,'http-debug-log-list');
-      const heading=el('div',undefined,'http-debug-log-heading');
-      const close=button('×',()=>{FieldHelp.hide();logs.focus({preventScroll:true});});
-      close.classList.add('http-debug-log-close');
-      close.title='Закрыть журнал';close.setAttribute('aria-label',close.title);
-      heading.append(label,clearFilter,close);logHost.append(heading,logList);
-      expanded=new Set();
-      render();
-      return logHost;
-    },anchor,{openOnHover:false,persistOnScroll:true});
+    const popup=HttpDebug.attachLog(logs,{
+      anchor,
+      entries:()=>{
+        const name=collection?.();
+        return collection?entries.filter(entry=>(includeChannel && entry.channel===includeChannel) || (name && entry.collection===name)):entries;
+      },
+      initialFilter:()=>{
+        displayedCollection=collection?.();
+        return collection?'':HttpDebug.clean(primaryUrl || entries[0]?.request.url || '');
+      }
+    });
     if(collection) document.addEventListener('rag:collection-selected',()=>{
       const name=collection();
-      if(!logHost?.isConnected||name===displayedCollection)return;
+      if(!popup.open()||name===displayedCollection)return;
       if(!name&&!includeChannel){FieldHelp.hide();return;}
-      displayedCollection=name;filter.value='';expanded.clear();render();
+      displayedCollection=name;popup.reset();
     });
     document.addEventListener('rag:logs-reset',event=>{
       if (event.detail===channel) entries.length=0;
@@ -223,8 +154,7 @@
         for(let index=entries.length-1;index>=0;index--) if(entries[index].channel===includeChannel) entries.splice(index,1);
       } else return;
       primaryUrl='';
-      expanded.clear();
-      if (logHost?.isConnected) render();
+      popup.refresh();
     });
     document.addEventListener('rag:http',event=>{
       const record=event.detail;
@@ -233,12 +163,12 @@
       if (retainAll && !primaryUrl) primaryUrl=entry.request.url;
       entries.unshift(entry);
       if (!retainAll) entries.splice(parent.ragDefaults.connectionLogMax);
-      if (logHost?.isConnected) render();
+      popup.refresh();
       const complete=record.complete;
       record.complete=result=>{
         complete?.(result);
         entry.status=result.status;entry.ms=result.ms;entry.clientIssue=result.clientIssue;entry.response={headers:result.headers||{},body:result.response};
-        if (logHost?.isConnected && entries.includes(entry)) render();
+        if (entries.includes(entry)) popup.refresh();
       };
     });
     return logs;
@@ -322,8 +252,8 @@
     embeddingReady=state==='ready';renderConnection();
   });
   for (const card of [
-    {title:'RAG-система', help:'Профиль Qdrant хранит адрес, API-ключ и маршрут подключения к векторной базе. Кнопки рядом со списком управляют локальным профилем.', links:[$('qdrant-cloud')], profile:provider, url:$('qdrant-url'), key:$('qdrant-key'), connection:qdrantList},
-    {title:'OpenAI API', help:'Изменения сохранённого профиля применяются везде, где он выбран. API-ключ общий для сохранённых профилей OpenAI API.', links:[embeddingDocs], profile:providerProfile, url:$('neuraldeep-url'), key:$('neuraldeep-key'), connection:embeddingModels}
+    {title:'Провайдер векторизации', help:'Изменения сохранённого профиля применяются везде, где он выбран. У каждого профиля OpenAI API свой API-ключ.', links:[embeddingDocs], profile:providerProfile, url:$('neuraldeep-url'), key:$('neuraldeep-key'), connection:embeddingModels},
+    {title:'RAG-система', help:'Профиль Qdrant хранит адрес, API-ключ и маршрут подключения к векторной базе. Кнопки рядом со списком управляют локальным профилем.', links:[$('qdrant-cloud')], profile:provider, url:$('qdrant-url'), key:$('qdrant-key'), connection:qdrantList}
   ]) connections.append(ProviderPanel.create({...card, helpControl, className:'rag-settings-fields'}));
   const rateBox=el('div',undefined,'rag-rate-limit');
   const rateHeader=el('div',undefined,'rag-rate-header');
@@ -379,7 +309,7 @@
   rateSection.setAttribute('aria-label','Лимиты векторизации');
   rateSection.append(rateBox);settingsGroup.after(rateSection);
   const tabs=el('nav',undefined,'rag-console-tabs');tabs.setAttribute('aria-label','Разделы кластера');$('workbench').before(tabs);
-  const inventory=el('section'),aliases=el('section'),collection=el('div');inventory.id='rag-inventory';aliases.id='rag-aliases-panel';collection.id='rag-collection-panel';$('workbench').append(inventory,aliases,collection);
+  const inventory=el('section'),aliases=el('section'),collection=el('div');inventory.id='rag-inventory';aliases.id='rag-aliases-panel';collection.id='rag-collection-panel';collection.classList.add('panel-section','panel-selected-detail');$('workbench').append(inventory,aliases,collection);
   const count=el('span','Коллекции (...)'),filter=el('input');
   filter.placeholder='Найти коллекцию';filter.setAttribute('aria-label','Поиск коллекции');filter.oninput=renderInventory;
   const filterTrigger=el('button',undefined,'rag-collection-filter-trigger');
@@ -408,8 +338,8 @@
   createCollection.classList.add('primary');
   createForm.append(createCollection);
   distance.lastElementChild.value=parent.ragDefaults.distance;
-  const tableHost=el('div',undefined,'rag-table-scroll');tableHost.tabIndex=0;tableHost.setAttribute('aria-label','Список коллекций');inventory.append(tableHost);
-  const inventoryTable=el('table',undefined,'rag-collection-table'),inventoryHead=el('thead'),inventoryHeadRow=el('tr'),inventoryBody=el('tbody');inventoryHead.append(inventoryHeadRow);inventoryTable.append(inventoryHead,inventoryBody);tableHost.append(inventoryTable);
+  const tableHost=el('div',undefined,'inventory-scroll');tableHost.tabIndex=0;tableHost.setAttribute('aria-label','Список коллекций');inventory.append(tableHost);
+  const inventoryTable=el('table',undefined,'inventory-table rag-collection-table'),inventoryHead=el('thead'),inventoryHeadRow=el('tr'),inventoryBody=el('tbody');inventoryHead.append(inventoryHeadRow);inventoryTable.append(inventoryHead,inventoryBody);tableHost.append(inventoryTable);
   for(const name of ['Коллекция','Статус','Точки','Сегменты','Шарды','Векторы · Размерность и метрика','Действия']){
     const cell=el('th'),[heading,subtitle]=name.split(' · ');
     cell.scope='col';
@@ -978,53 +908,35 @@
     }
   }
   function confirmCollectionDeletion(name){
-    if(!connected||!collections.includes(name)) return;
-    const generation=epoch, phrase='удалить '+name;
-    const dialog=el('dialog',undefined,'rag-confirm-dialog');
-    const heading=el('h3','Удалить коллекцию «'+name+'»?');
-    const instructions=el('p','Будут удалены все точки коллекции. Для подтверждения введите ');
-    heading.id='rag-delete-collection-title';
-    instructions.id='rag-delete-collection-hint';
-    instructions.append(el('code',phrase),'.');
-    dialog.setAttribute('aria-labelledby',heading.id);
-    dialog.setAttribute('aria-describedby',instructions.id);
-    const form=el('form'),label=el('label','Фраза подтверждения'),input=el('input'),actions=el('div',undefined,'actions');
-    input.autofocus=true;input.autocomplete='off';input.spellcheck=false;
-    label.append(input);
-    const submit=button('Удалить',null,true);
-    submit.type='submit';submit.disabled=true;
-    input.oninput=()=>{submit.disabled=input.value!==phrase;};
-    actions.append(button('Отмена',()=>dialog.close()),submit);
-    form.append(label,actions);
-    form.onsubmit=event=>{
-      event.preventDefault();
-      if(input.value!==phrase) return;
-      dialog.close();
-      if(generation!==epoch||!collections.includes(name)) return;
-      act('Удаление коллекции…',async()=>{
-        const ctx=api.context(false);
-        await api.qdrant({...ctx,path:'/collections/'+encodeURIComponent(name)},'','DELETE');
-        if(generation!==epoch) return;
-        const wasSelected=current===name;
-        collections=collections.filter(item=>item!==name);
-        details.delete(name);
-        const aliasTarget=$('alias-target');
-        [...aliasTarget.options].find(option=>option.value===name)?.remove();
-        if(wasSelected){
-          reconcileCollectionSelection();
-          $('patch').value='{}';
-          setView('collections');
-        }else{
-          renderInventory();
-        }
-        remember();
-        count.closest('button').focus();
-      });
-    };
-    dialog.append(heading,instructions,form);
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    document.body.append(dialog);
-    dialog.showModal();
+    if (!connected || !collections.includes(name)) return;
+    const generation=epoch, icon=el('span');
+    icon.innerHTML=trash;
+    InventoryTable.confirmRemoval({
+      title:'Удалить коллекцию «'+name+'»?',
+      message:'Будут удалены все точки коллекции.',
+      phrase:'удалить '+name,
+      language:()=> 'ru', icon:icon.firstElementChild,
+      confirm:()=>{
+        if (generation!==epoch || !collections.includes(name)) return;
+        act('Удаление коллекции…',async()=>{
+          const ctx=api.context(false);
+          await api.qdrant({...ctx,path:'/collections/'+encodeURIComponent(name)},'','DELETE');
+          if (generation!==epoch) return;
+          const wasSelected=current===name;
+          collections=collections.filter(item=>item!==name);
+          details.delete(name);
+          const aliasTarget=$('alias-target');
+          [...aliasTarget.options].find(option=>option.value===name)?.remove();
+          if (wasSelected) {
+            reconcileCollectionSelection();
+            $('patch').value='{}';
+            setView('collections');
+          } else renderInventory();
+          remember();
+          count.closest('button').focus();
+        });
+      }
+    });
   }
   function vectorText(info){
     const vectors=info?.config?.params?.vectors;
@@ -1054,15 +966,8 @@
     if(!matches.length){const row=el('tr'),cell=el('td',collections.length?'Коллекции по фильтру не найдены.':'Коллекций пока нет. Откройте вкладку Добавить коллекцию.');cell.colSpan=inventoryHeadRow.cells.length;row.append(cell);inventoryBody.append(row);return;}
     for(const name of matches){const info=details.get(name),row=el('tr'),cell=el('td');if(name===current)row.setAttribute('aria-current','true');cell.append(button(name,()=>act('Открытие коллекции…',()=>openCollection(name))));const selectButton=cell.firstElementChild;
       selectButton.disabled=!connected;
-      if (connected) {
-        row.classList.add('rag-collection-selectable');
-        row.addEventListener('click',event=>{
-          if (event.target.closest('button,a,input,select,textarea') || !getSelection().isCollapsed) return;
-          selectButton.focus({preventScroll:true});
-          selectButton.click();
-        });
-      }
-      const actionCell=el('td',undefined,'rag-collection-actions-cell'),actions=el('div',undefined,'rag-collection-actions');
+      if (connected) InventoryTable.selectRow(row,selectButton);
+      const actionCell=el('td',undefined,'inventory-actions-cell'),actions=el('div',undefined,'inventory-actions');
       actions.append(
         iconButton('Редактировать параметры «'+name+'»',pencil,()=>openCollectionSettings(name,'config')),
         iconButton('Снимки коллекции «'+name+'»',snapshotIcon,()=>openCollectionSettings(name,'snapshots')),
@@ -1132,7 +1037,7 @@
       return value;
     }catch(_){return '';}
   }
-  for(const id of ['qdrant-key','neuraldeep-key']) {
+  for(const id of ['qdrant-key']) {
     const input=$(id), label=input.closest('label');
     const host=el('div',undefined,'rag-credential-slot');
     label.before(host);
@@ -1144,7 +1049,7 @@
       input.value='';
       if(id==='qdrant-key')invalidate();
       else input.dispatchEvent(new Event('change', {bubbles:true}));
-      api.status(sharedKey?'Общий ключ OpenAI API удалён.':id==='qdrant-key'?'Ключ Qdrant удалён из профиля.':'Ключ удалён из сессии.');
+      api.status(sharedKey?'Ключ выбранного профиля OpenAI API удалён.':id==='qdrant-key'?'Ключ Qdrant удалён из профиля.':'Ключ удалён из сессии.');
     },true);
     clear.title=id==='qdrant-key'?'Удалить ключ Qdrant':'Удалить ключ векторизации';
     clear.setAttribute('aria-label',clear.title);

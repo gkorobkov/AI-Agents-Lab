@@ -6,7 +6,7 @@
 // ╔══════════════════════════════════════════════════════════╗
 // ║ ── VERSION ──  (grep: APP_VERSION for build increment)   ║
 // ╚══════════════════════════════════════════════════════════╝
-const APP_VERSION = '1.6.8';
+const APP_VERSION = '1.7.0';
 
 // ╔══════════════════════════════════════════════════════════╗
 // ║                   CONFIGURABLE DEFAULTS                  ║
@@ -46,6 +46,9 @@ const CFG_REQUEST_LOG_BODY_MAX_CHARS = 200000;
 
 // How long the "Undo delete" popup stays visible (milliseconds)
 const CFG_UNDO_TIMEOUT_MS = 10 * 1000; // 10 seconds
+const CFG_INVENTORY_UNDO_MS = 5 * 1000;
+const CFG_PARAMETER_UNDO_MS = 3 * 1000;
+window.parameterUndoDuration = CFG_PARAMETER_UNDO_MS;
 
 // Help links: number, duration and theme colors of field highlight pulses.
 const CFG_HELP_HIGHLIGHT_PULSES = 2;
@@ -133,15 +136,23 @@ const CFG_RAG_DEFAULTS = {
 window.ragDefaults = Object.freeze(CFG_RAG_DEFAULTS);
 
 // Public OpenAI-compatible providers. Add one JSON object per provider.
-// Keep all provider request settings together in each entry. No API keys here.
-// tools: null uses starter tools; [] means no tools; an array defines custom tools.
+// Provider entries describe connections and the optional model catalogue selection.
 // The first entry is selected for new users; saved profiles keep their settings.
 const CFG_OPENAI_PROVIDERS = [
   {
     "id": "profile_neuraldeep",
     "name": "NeuralDeep LLM Provider",
     "baseUrl": "https://api.neuraldeep.ru/v1",
-    "model": "qwen3.6-35b-a3b",
+    "catalogModel": "qwen3.6-35b-a3b"
+  }
+];
+// Built-in agent defaults. Credentials are taken from the referenced provider.
+const CFG_OPENAI_DEFAULT_AGENT = {
+  id: 'agent_profile_neuraldeep',
+  name: CFG_OPENAI_AGENT_NAME,
+  providerId: 'profile_neuraldeep',
+  model: 'qwen3.6-35b-a3b',
+  config: {
     "systemPrompt": "Ты — ИИ-агент для чата. Отвечай только в понятном Markdown/HTML-совместимом стиле, как в Telegram: короткие абзацы, ясные заголовки, списки и факты. Используй H2 для заголовков, короткие списки через \"-\" или \"1.\". Выделяй важное жирным **текстом**. Не используй JSON, таблицы и длинные блоки кода. Отвечай на русском языке, если не попросили иначе. Делай ответ компактным, читабельным и красиво оформленным для чата. Если у тебя спрашивают про возможности или что ты умеешь или расскажи о себе и если у тебя есть инструменты, то расскажи о них. Не придумывай факты и не давай медицинские, юридические или финансовые советы. Если для ответа на вопрос можно использовать инструмент или несколько инструментов, то вызови необходимые инструменты.",
     "temperature": 0.7,
     "topP": 1,
@@ -155,7 +166,7 @@ const CFG_OPENAI_PROVIDERS = [
     "parseLegacyReplyHtml": true,
     "tools": null
   }
-];
+};
 </script>
 
 
@@ -372,12 +383,9 @@ const CFG_OPENAI_PROVIDERS = [
   .autosave-status { min-height: 18px; color: var(--text-muted); font: 9px var(--font-mono); }
   .autosave-status.saved { color: var(--accent); }
   .autosave-status.error { color: var(--error); }
-  #openai-settings .openai-toolbar { justify-content: flex-start; gap: 6px 8px; padding-bottom: 7px; margin-bottom: 3px; }
-  #openai-settings .openai-inline-title { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; min-width: 0; }
   #openai-settings .openai-profile-row { display: flex; align-items: center; gap: 6px; width: 100%; }
   #openai-settings .profile-combo { flex: 1 1 auto; min-width: 0; }
   #openai-settings .profile-action { flex: 0 0 auto; }
-  #openai-settings .openai-toolbar .api-docs-link { margin: 0; }
   #openai-settings :is(.openai-credentials, .openai-prompt, .openai-number-group, .client-behavior, .tool-builder, .request-preview, .api-note) {
     grid-column: 1 / -1;
     width: 100%;
@@ -395,11 +403,6 @@ const CFG_OPENAI_PROVIDERS = [
   }
   @container (min-width: 76rem) {
     .openai-credential-row { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1.35fr) repeat(2, minmax(0, 1fr)); }
-  }
-  #openai-settings .openai-profile-heading {
-    display: flex; align-items: center; min-height: 20px; margin-bottom: 4px;
-    color: color-mix(in srgb, var(--text-muted) 78%, var(--text));
-    font-size: var(--settings-font-title);
   }
   #openai-settings :is(.api-field > span:first-child, .parameter-heading, .client-behavior-label) { font-size: var(--settings-font-label); }
   #openai-settings :is(.api-input, .api-textarea) { font-size: var(--settings-font-input); }
@@ -443,7 +446,6 @@ const CFG_OPENAI_PROVIDERS = [
   #openai-settings .tool-builder { margin-bottom: 5px; }
   .openai-toolbar .panel-collapse, .openai-toolbar .api-pin { flex: 0 0 30px; width: 30px; height: 30px; padding: 0; justify-content: center; }
   .openai-toolbar .api-pin span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  .openai-inline-title .api-settings-title { font-size: 13px; }
   .profile-combo { position: relative; min-width: 170px; flex: 1 1 320px; }
   .profile-combo .api-input { height: 30px; padding: 5px 34px 5px 9px; }
   .profile-combo-edit { position: absolute; inset: 0; z-index: 2; display: none; }
@@ -474,10 +476,6 @@ const CFG_OPENAI_PROVIDERS = [
   .api-field > .parameter-heading, .parameter-heading { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
   .parameter-heading > [data-i18n] { min-width: 0; }
   .api-field > .parameter-heading { color: var(--text-muted); font: 10px var(--font-mono); margin-bottom: 6px; }
-  .parameter-undo { position: relative; display: inline-flex; align-items: center; gap: 4px; overflow: hidden; border: 1px solid var(--border); border-radius: 4px; padding: 0 4px 2px; color: var(--text-muted); font: 8px/14px var(--font-mono); }
-  .parameter-undo button { padding: 0; border: 0; background: transparent; color: var(--accent); font: inherit; cursor: pointer; }
-  .parameter-undo::after { content: ''; position: absolute; bottom: 0; left: 0; width: 100%; height: 2px; background: var(--accent); transform-origin: left; animation: parameterUndoCountdown 3s linear forwards; }
-  @keyframes parameterUndoCountdown { to { transform: scaleX(0); } }
   .api-field { display: block; margin-bottom: 10px; min-width: 0; }
   .mode-control-cluster { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
   .transport-settings-control { width: 22px; height: 22px; color: color-mix(in srgb, var(--accent) 68%, var(--text-muted)); border-color: color-mix(in srgb, currentColor 30%, transparent); background: color-mix(in srgb, currentColor 8%, transparent); }
@@ -529,10 +527,6 @@ const CFG_OPENAI_PROVIDERS = [
   }
   .api-textarea { min-height: 74px; resize: vertical; line-height: 1.5; }
   .api-input:focus, .api-textarea:focus { border-color: var(--accent2); box-shadow: 0 0 0 2px rgba(0,200,255,.12); }
-  .api-secret-wrap { position: relative; }
-  .api-secret-wrap .api-input { padding-right: 42px; }
-  .api-eye { position: absolute; right: 5px; top: 0; width: 32px; height: 100%; border: 0; background: transparent; color: var(--text-muted); cursor: pointer; }
-  .api-eye svg { width: 17px; height: 17px; }
   .api-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; grid-column: 3; }
   .lab-parameters .api-field { margin-bottom: 0; }
   .lab-parameters .api-field > span { font-size: 9px; margin-bottom: 4px; }
@@ -1432,34 +1426,38 @@ const CFG_OPENAI_PROVIDERS = [
                      linear-gradient(90deg,rgba(0,0,0,.035) 1px,transparent 1px);
   }
 
-  #toast {
-    position: fixed;
-    top: 56px;
-    left: 50%;
-    transform: translateX(-50%) translateY(-6px);
+  #toast-stack {
+    position: fixed; top: 56px; inset-inline: 12px; z-index: 200;
+    display: grid; justify-items: center; gap: 6px; pointer-events: none;
+  }
+  .toast-popup {
     background: var(--surface2); border: 1px solid var(--accent);
     color: var(--accent); font-family: var(--font-mono); font-size: 11px;
     padding: 6px 12px; border-radius: 10px; line-height: 1.4; white-space: normal; overflow-wrap: anywhere;
-    opacity: 0; transition: opacity .2s, transform .2s; z-index: 200;
     box-shadow: 0 4px 16px rgba(0,0,0,0.3);
-    display: flex; align-items: center; gap: 10px;
+    display: none; align-items: center; gap: 10px;
     justify-content: center; min-width: 0; max-width: min(340px, calc(100vw - 24px));
     pointer-events: none;
   }
-  #toast.with-url { width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; }
-  #toast.with-url > span:first-child { min-width: 0; max-width: 100%; }
-  #toast .toast-url { display: block; margin-top: 4px; white-space: nowrap; overflow-wrap: normal; overflow-x: auto; }
-  #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
-  #toast.warn {
+  .toast-popup.with-url { width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; }
+  .toast-popup.with-url > span:first-child { min-width: 0; max-width: 100%; }
+  .toast-popup .toast-url { display: block; margin-top: 4px; white-space: nowrap; overflow-wrap: normal; overflow-x: auto; }
+  .toast-popup.show { display: flex; animation: fadeIn .2s ease; }
+  .toast-popup.undo-progress {
+    --undo-progress-color: color-mix(in srgb, var(--error) 66%, var(--text-muted));
+    overflow: hidden;
+    padding-bottom: 8px;
+  }
+  .toast-popup.warn {
     border-color: rgba(255,185,60,0.45);
     color: rgba(255,195,80,0.95);
     box-shadow: 0 4px 16px rgba(0,0,0,0.3), 0 0 0 1px rgba(255,185,60,0.1);
     white-space: normal;
-    max-width: 460px;
+    max-width: min(460px, calc(100vw - 24px));
     text-align: center;
     line-height: 1.5;
   }
-  #toast button {
+  .toast-popup button {
     border: 1px solid rgba(79,255,176,0.35);
     background: rgba(79,255,176,0.08);
     color: var(--accent);
@@ -1470,16 +1468,16 @@ const CFG_OPENAI_PROVIDERS = [
     cursor: pointer;
     pointer-events: auto;
   }
-  #toast button:hover {
+  .toast-popup button:hover {
     background: rgba(79,255,176,0.14);
   }
-  #toast button.toast-close {
+  .toast-popup button.toast-close {
     border: none; background: none; padding: 0 2px;
     font-size: 15px; line-height: 1; opacity: 0.5;
     margin-left: auto;
   }
-  #toast button.toast-close:hover { background: none; opacity: 1; }
-  #toast .toast-countdown {
+  .toast-popup button.toast-close:hover { background: none; opacity: 1; }
+  .toast-popup .toast-countdown {
     opacity: 0.4; font-size: 10px; min-width: 12px; text-align: center;
   }
 
@@ -1995,22 +1993,23 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
 #messages .chat-data .json-number { color:#c5af91; }
 #messages .chat-data .json-literal { color:#b4a3c7; }
 </style>
-<link rel="stylesheet" href="compact-select.css?v=1.6.8">
-<link rel="stylesheet" href="provider-panels.css?v=1.6.8">
-<link rel="stylesheet" href="app-navigation.css?v=1.6.8">
-<link rel="stylesheet" href="field-help.css?v=1.6.8">
-<link rel="stylesheet" href="parameter-toggle.css?v=1.6.8">
-<script src="parameter-toggle.js?v=1.6.8"></script>
+<link rel="stylesheet" href="compact-select.css?v=1.7.0">
+<link rel="stylesheet" href="inventory-table.css?v=1.7.0">
+<link rel="stylesheet" href="provider-panels.css?v=1.7.0">
+<link rel="stylesheet" href="app-navigation.css?v=1.7.0">
+<link rel="stylesheet" href="field-help.css?v=1.7.0">
+<link rel="stylesheet" href="parameter-toggle.css?v=1.7.0">
+<script src="parameter-toggle.js?v=1.7.0"></script>
 <!-- Yandex.Metrika 112561962: consent-aware loader -->
-<script src="metrika.js?v=1.6.8" defer></script>
-  <link rel="stylesheet" href="scrollbars.css?v=1.6.8">
-  <link rel="stylesheet" href="credential-fields.css?v=1.6.8">
-<link rel="stylesheet" href="local_proxy_controls.css?v=1.6.8">
-<link rel="stylesheet" href="model-picker.css?v=1.6.8">
-<link rel="stylesheet" href="json-viewer.css?v=1.6.8">
-<script src="json-viewer.js?v=1.6.8"></script>
-<script src="http-debug.js?v=1.6.8"></script>
-<link rel="stylesheet" href="http-debug.css?v=1.6.8">
+<script src="metrika.js?v=1.7.0" defer></script>
+  <link rel="stylesheet" href="scrollbars.css?v=1.7.0">
+  <link rel="stylesheet" href="credential-fields.css?v=1.7.0">
+<link rel="stylesheet" href="local_proxy_controls.css?v=1.7.0">
+<link rel="stylesheet" href="model-picker.css?v=1.7.0">
+<link rel="stylesheet" href="json-viewer.css?v=1.7.0">
+<script src="json-viewer.js?v=1.7.0"></script>
+<script src="http-debug.js?v=1.7.0"></script>
+<link rel="stylesheet" href="http-debug.css?v=1.7.0">
 </head>
 <body>
 
@@ -2085,7 +2084,7 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
     <span class="status-dot" id="openai-status-dot"></span>
     <span class="openai-model-chip" id="openai-model-chip">qwen3.8-27b</span>
     <span class="openai-base" id="openai-base-label"></span>
-    <button class="icon-btn transport-settings-btn" type="button" onclick="openOpenAISettings()" data-i18n-title="openaiSettingsTitle" title="OpenAI API settings">
+    <button class="icon-btn transport-settings-btn" type="button" onclick="openOpenAISettings()" data-i18n-title="openaiSettingsTitle" title="OpenAI API · Manage providers">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06a1.7 1.7 0 0 0-1.88-.34 1.7 1.7 0 0 0-1.03 1.56V21h-4v-.09A1.7 1.7 0 0 0 8.96 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.56-1.03H3v-4h.09A1.7 1.7 0 0 0 4.6 8.96a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 8.96 4.6 1.7 1.7 0 0 0 10 3.04V3h4v.09a1.7 1.7 0 0 0 1.03 1.56 1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06a1.7 1.7 0 0 0-.34 1.88A1.7 1.7 0 0 0 20.96 10H21v4h-.09A1.7 1.7 0 0 0 19.4 15z"/></svg>
     </button>
   </div>
@@ -2174,27 +2173,80 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
 </aside>
 
 <aside id="openai-settings" class="transport-settings-panel" role="region" aria-hidden="true" aria-labelledby="openai-settings-title">
-  <div class="api-settings-head openai-toolbar">
+  <div class="connection-card-shell panel-frame openai-provider-card">
+  <div class="panel-heading openai-toolbar">
     <button class="panel-collapse" type="button" onclick="closeOpenAISettings(true)" data-i18n-title="collapsePanel" data-i18n-aria-label="collapsePanel"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m3 10 5-5 5 5"/></svg></button>
     <button class="cfg-btn api-pin" id="openai-pin-btn" type="button" onclick="toggleOpenAISettingsPin()" aria-pressed="false" data-i18n-title="openaiPinTitle" title="Pin settings"><svg class="api-pin-icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 2 4 4M9.5 2.5l4 4-2.2 1.1-.9 3.2-5.2-5.2 3.2-.9L9.5 2.5Z"/><path d="m6.5 9.5-4 4"/></svg><span id="openai-pin-label" data-i18n="openaiPin">Pin</span></button>
-    <div class="openai-inline-title"><span class="api-settings-title" id="openai-settings-title" data-i18n="openaiSettingsTitle">OpenAI API settings</span><a class="api-docs-link" href="docs.html#openai-api" data-app-beside="settings" data-i18n="openaiDocsLink">OpenAI compatible: description →</a><a class="api-docs-link" href="docs.html#embeddings" data-app-beside="settings" data-i18n="openaiEmbeddingsDocsLink">Embeddings: description →</a></div>
+    <h1 id="openai-settings-title" class="panel-heading-title">OpenAI API <span data-i18n="openaiSettingsSubtitle">· Manage providers</span></h1>
   </div>
-  <div class="openai-credentials">
+  <div class="openai-credentials" id="openai-provider-settings">
+    <div class="panel-section-heading">
+      <h3 class="connection-title" id="openai-providers-title" data-i18n="openaiProviderManagement">Providers</h3>
+      <a class="api-docs-link" href="docs.html#openai-api" data-app-beside="settings" data-i18n="openaiDocsLink">OpenAI compatible: description →</a>
+      <button class="cfg-btn" id="openai-profile-add" type="button" onclick="createOpenAIProfile()" data-i18n-title="profileAdd" data-i18n-aria-label="profileAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="openaiProviderAdd">Add</span></button>
+    </div>
+    <div class="inventory-scroll">
+      <table class="inventory-table provider-inventory" aria-labelledby="openai-providers-title">
+        <thead><tr><th scope="col" data-i18n="openaiProviderName">Provider</th><th scope="col" data-i18n="openaiBaseUrl">Base URL</th><th scope="col" data-i18n="openaiApiKey">API key</th><th class="inventory-actions-cell" scope="col" data-i18n="openaiProviderActions">Actions</th></tr></thead>
+        <tbody id="openai-provider-rows"></tbody>
+      </table>
+    </div>
+    <div class="inventory-actions" id="openai-profile-row-actions" hidden>
+          <button class="cfg-btn profile-clone" id="openai-profile-clone" type="button" onclick="cloneOpenAIProfile()" data-i18n-title="openaiProviderCopy" data-i18n-aria-label="openaiProviderCopy" title="Copy provider">Clone</button>
+          <button class="cfg-btn" id="openai-profile-delete" type="button" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg></button>
+    </div>
+    <div class="panel-section">
     <div class="openai-credential-row">
       <div class="openai-provider-field">
-        <strong class="openai-profile-heading" id="openai-profile-heading" data-i18n="openaiProvider">OpenAI API provider</strong>
+        <div class="connection-caption connection-field-label" id="openai-profile-heading"><span data-i18n="openaiProviderProfile">Profile name</span></div>
         <div class="openai-profile-row">
-          <div class="profile-combo" id="openai-profile-combo"><select class="api-input" id="openai-profile-select" onchange="loadOpenAIProfile(this.value)" aria-labelledby="openai-profile-heading"></select><input class="api-input profile-combo-edit" id="openai-profile-name" maxlength="32" autocomplete="off" data-i18n-placeholder="profileName" placeholder="Profile name" onkeydown="handleOpenAIProfileNameKey(event)" onblur="commitOpenAIProfileName()"><button class="profile-pencil" type="button" onclick="beginOpenAIProfileNameEdit()" data-i18n-title="profileEdit" data-i18n-aria-label="profileEdit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button></div>
-          <button class="cfg-btn profile-action profile-clone" id="openai-profile-clone" type="button" onclick="cloneOpenAIProfile()" title="Clone">Clone</button>
-          <button class="cfg-btn profile-action" id="openai-profile-add" type="button" onclick="createOpenAIProfile()" data-i18n-title="profileAdd" data-i18n-aria-label="profileAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg></button>
-          <button class="cfg-btn profile-action" id="openai-profile-delete" type="button" onclick="deleteOpenAIProfile()" disabled><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15M10 10v7M14 10v7"/></svg></button>
+          <div class="profile-combo" id="openai-profile-combo"><select hidden id="openai-profile-select" onchange="loadOpenAIProfile(this.value)"></select><input class="api-input" id="openai-profile-name" aria-labelledby="openai-profile-heading" maxlength="32" autocomplete="off" data-i18n-placeholder="profileName" placeholder="Profile name" onkeydown="handleOpenAIProfileNameKey(event)" onblur="commitOpenAIProfileName()"><button class="profile-pencil" hidden type="button" data-i18n-title="profileEdit" data-i18n-aria-label="profileEdit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4Z"/></svg></button></div>
         </div>
       </div>
       <label class="api-field"><span data-i18n="openaiBaseUrl">Base URL</span><input class="api-input" id="openai-base-url" type="text" inputmode="url" value="" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore="true"></label>
-      <label class="api-field"><span data-i18n="openaiApiKey">API key</span><div class="api-secret-wrap"><input class="api-input credential-input" id="openai-api-key" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore="true"><button class="api-eye" id="openai-eye-btn" type="button" onclick="toggleApiKeyVisibility()" data-i18n-title="openaiShowKey" data-i18n-aria-label="openaiShowKey" title="Show key" aria-label="Show key"><svg id="openai-eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg></button></div></label>
-      <label class="api-field"><span data-i18n="openaiModel">Model</span><input class="api-input" id="openai-model" type="text" value="qwen3.8-27b" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true"></label>
+      <label class="api-field"><span data-i18n="openaiApiKey">API key</span><input class="api-input credential-input" id="openai-api-key" type="text" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore="true"></label>
+      <label class="api-field"><span data-i18n="openaiProviderModels">Models</span><input class="api-input" id="openai-model" type="text" value="qwen3.8-27b" autocomplete="off" spellcheck="false" data-1p-ignore data-lpignore="true"></label>
     </div>
+    </div>
+    <details class="panel-section provider-limits" id="openai-provider-limits">
+      <summary class="connection-title">
+        <span data-i18n="openaiProviderLimits">Provider limits</span>
+        <button class="panel-refresh-button" id="openai-provider-limits-load" type="button" data-i18n-title="openaiProviderLimitsLoad" data-i18n-aria-label="openaiProviderLimitsLoad"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 0 1 9-9 9 9 0 0 1 6.7 3L21 8m0-5v5h-5m5 4a9 9 0 0 1-9 9 9 9 0 0 1-6.7-3L3 16m0 5v-5h5"/></svg></button>
+        <span id="openai-limits-summary" class="limits-summary"></span>
+        <button id="openai-provider-limits-logs" type="button">view logs</button>
+      </summary>
+      <div class="provider-limits-controls">
+        <code id="openai-provider-limits-url"></code>
+        <span id="openai-provider-limits-proxy"></span>
+        <span class="provider-account-links" id="openai-provider-account-links" hidden>
+          <a class="api-docs-link" href="https://hub.neuraldeep.ru/app/overview" target="_blank" rel="noopener noreferrer" data-i18n="openaiProviderOverview">Overview</a>
+          <a class="api-docs-link" href="https://hub.neuraldeep.ru/app/billing" target="_blank" rel="noopener noreferrer" data-i18n="openaiProviderBilling">Plan and billing</a>
+        </span>
+      </div>
+      <div class="provider-limits-status" id="openai-provider-limits-status" role="status"></div>
+      <div id="openai-provider-limits-result"></div>
+    </details>
   </div>
+  </div>
+  <div class="connection-card-shell">
+  <section class="connection-panel agent-panel" id="openai-agent-panel" aria-labelledby="openai-agents-title">
+    <div class="panel-section-heading">
+      <h3 class="connection-title" id="openai-agents-title" data-i18n="openaiAgentManagement">Manage AI agents</h3>
+      <button class="cfg-btn" id="openai-agent-add" type="button" data-i18n-aria-label="openaiAgentAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="openaiProviderAdd">Add</span></button>
+    </div>
+    <div class="inventory-scroll">
+      <table class="inventory-table agent-inventory" aria-labelledby="openai-agents-title">
+        <thead><tr><th scope="col" data-i18n="openaiAgentName">Agent name</th><th scope="col" data-i18n="openaiBaseUrl">Base URL</th><th scope="col" data-i18n="openaiModel">Model</th><th scope="col" class="agent-inventory-provider" data-i18n="openaiProviderName">Provider</th><th class="inventory-actions-cell" scope="col" data-i18n="openaiProviderActions">Actions</th></tr></thead>
+        <tbody id="openai-agent-rows"></tbody>
+      </table>
+    </div>
+    <div class="panel-section connection-fields agent-connection-fields">
+      <label class="api-field"><span id="openai-agent-name-label" data-i18n="openaiAgentName">Agent name</span><input id="openai-agent-name" class="api-input" type="text" maxlength="64" autocomplete="off"></label>
+      <label class="api-field"><span id="openai-agent-provider-label" data-i18n="openaiProviderName">Provider</span><select id="openai-agent-provider" class="api-input"></select></label>
+      <div class="api-field"><span id="openai-agent-url-label" data-i18n="openaiBaseUrl">Base URL</span><code id="openai-agent-url" class="agent-provider-url" aria-labelledby="openai-agent-url-label"></code></div>
+      <label class="api-field"><span id="openai-agent-model-label" data-i18n="openaiModel">Model</span><input id="openai-agent-model" class="api-input" type="text" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <div class="agent-edit-status" id="openai-agent-connection-status" role="status"><span id="openai-agent-name-status"></span></div>
   <label class="api-field openai-prompt"><span data-i18n="openaiSystem">System prompt</span><textarea class="api-textarea" id="openai-system-prompt" autocomplete="off" spellcheck="true" data-1p-ignore data-lpignore="true"></textarea></label>
   <div class="openai-number-group">
     <div class="lab-parameters">
@@ -2236,6 +2288,8 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
       <div class="request-preview-actions"><button class="cfg-btn" type="button" onclick="copyOpenAIRequestJson()" data-i18n="copyJson">Copy JSON</button><button class="cfg-btn" type="button" onclick="copyOpenAICurl()" data-i18n="copyCurl">Copy cURL</button><span class="request-preview-hint" data-i18n="devtoolsHint">The real API key is used only at send time and is never shown here.</span></div>
     </div>
   </details>
+  </section>
+  </div>
   <div class="openai-panel-footer"><div class="autosave-status" id="openai-autosave-status" role="status" aria-live="polite"></div></div>
 </aside>
 
@@ -2435,7 +2489,10 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
 </div>
 <div id="suggestions-menu" role="region" aria-label="Suggestions" hidden></div>
 
-<div id="toast"></div>
+<div id="toast-stack">
+  <div id="chat-undo-toast" class="toast-popup" role="status"></div>
+  <div id="toast" class="toast-popup" role="status"></div>
+</div>
 
 <div id="consent-overlay"></div>
 <div id="consent-banner">
@@ -2445,9 +2502,9 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
   <button id="consent-btn" onclick="acceptConsent()"></button>
 </div>
 
-<script src="local_proxy_transport.js?v=1.6.8"></script>
-<script src="field-help.js?v=1.6.8"></script>
-<script src="local_proxy_controls.js?v=1.6.8"></script>
+<script src="local_proxy_transport.js?v=1.7.0"></script>
+<script src="field-help.js?v=1.7.0"></script>
+<script src="local_proxy_controls.js?v=1.7.0"></script>
 <script>
 // ── UTILS ──
 function copyText(text) {
@@ -2473,7 +2530,6 @@ const i18n = {
     toolsCollapseAll: 'Collapse all functions',
     toolsExpandAll: 'Expand all functions',
     openaiDocsLink: 'OpenAI compatible: description →',
-    openaiEmbeddingsDocsLink: 'Embeddings: description →',
     openaiExpandPrompt: 'Expand field',
     openaiCollapsePrompt: 'Collapse field',
     navHelp: 'Help',
@@ -2566,11 +2622,12 @@ const i18n = {
     demoWelcomeSub:     'Send any message to preview the hardcoded response — no network request',
     demoTransport:      'Local Stub transport',
     demoWelcomeDetail:  'Built-in Stub response · safe for UI, debug and suggestion testing',
-    openaiSettingsTitle:'OpenAI API settings',
+    openaiSettingsTitle:'OpenAI API · Manage providers',
+    openaiSettingsSubtitle:'· Manage providers',
     openaiBaseUrl:      'Base URL',
     openaiApiKey:       'API key',
-    openaiShowKey:      'Show key',
-    openaiHideKey:      'Hide key',
+    openaiCopyKey:      'Copy API key',
+    openaiCopyKeyError: 'Could not copy the API key.',
     openaiModel:        'Model',
     openaiSystem:       'System prompt',
     openaiTemperature:  'Temperature',
@@ -2638,6 +2695,25 @@ const i18n = {
     recentsUnreachable: 'Could not reach the server.',
     profileName:        'Profile name',
     openaiProvider:     'OpenAI API provider',
+    openaiProviderManagement: 'Providers',
+    openaiAgentManagement: 'Manage AI agents',
+    openaiAgentName: 'Agent name',
+    openaiAgentAdd: 'Add agent',
+    openaiAgentCopy: 'Copy agent',
+    openaiAgentDelete: 'Delete agent',
+    openaiAgentDeleteProtected: 'The built-in agent cannot be deleted',
+    openaiAgentMissingProvider: 'Provider removed',
+    openaiAgentNameInvalid: 'Enter a unique agent name.',
+    openaiProviderName: 'Provider',
+    openaiProviderModels: 'Models',
+    openaiProviderAdd: 'Add',
+    openaiProviderCopy: 'Copy provider',
+    openaiProviderProfile: 'Profile name',
+    openaiProviderActions: 'Actions',
+    openaiProviderLimits: 'Provider limits',
+    openaiProviderLimitsLoad: 'Refresh provider limits',
+    openaiProviderOverview: 'NeuralDeep overview',
+    openaiProviderBilling: 'Plan and billing',
     openaiConnect:      'Connect',
     profileDeleteProtected:'Built-in providers cannot be deleted',
     profileSave:        'Save as profile',
@@ -2731,7 +2807,6 @@ const i18n = {
     toolsCollapseAll: 'Свернуть все функции',
     toolsExpandAll: 'Развернуть все функции',
     openaiDocsLink: 'OpenAI compatible: описание →',
-    openaiEmbeddingsDocsLink: 'Векторизация: описание →',
     openaiExpandPrompt: 'Расширить поле',
     openaiCollapsePrompt: 'Свернуть поле',
     navHelp: 'Помощь',
@@ -2824,11 +2899,12 @@ const i18n = {
     demoWelcomeSub:     'Отправьте сообщение для проверки заглушки — сетевых запросов не будет',
     demoTransport:      'Локальный Stub-транспорт',
     demoWelcomeDetail:  'Встроенный Stub-ответ · безопасная проверка UI, debug и подсказок',
-    openaiSettingsTitle:'Настройки OpenAI API',
+    openaiSettingsTitle:'OpenAI API · Управление провайдерами',
+    openaiSettingsSubtitle:'· Управление провайдерами',
     openaiBaseUrl:      'Базовый URL',
     openaiApiKey:       'API-ключ',
-    openaiShowKey:      'Показать ключ',
-    openaiHideKey:      'Скрыть ключ',
+    openaiCopyKey:      'Копировать API-ключ',
+    openaiCopyKeyError: 'Не удалось скопировать API-ключ.',
     openaiModel:        'LLM Модель',
     openaiSystem:       'Системный промпт',
     openaiTemperature:  'Температура',
@@ -2896,6 +2972,25 @@ const i18n = {
     recentsUnreachable: 'Не удалось связаться с сервером.',
     profileName:        'Имя профиля',
     openaiProvider:     'Провайдер OpenAI API',
+    openaiProviderManagement: 'Провайдеры',
+    openaiAgentManagement: 'Управление ИИ-агентами',
+    openaiAgentName: 'Имя агента',
+    openaiAgentAdd: 'Добавить агента',
+    openaiAgentCopy: 'Копировать агента',
+    openaiAgentDelete: 'Удалить агента',
+    openaiAgentDeleteProtected: 'Встроенного агента нельзя удалить',
+    openaiAgentMissingProvider: 'Провайдер удалён',
+    openaiAgentNameInvalid: 'Введите уникальное имя агента.',
+    openaiProviderName: 'Провайдер',
+    openaiProviderModels: 'Модели',
+    openaiProviderAdd: 'Добавить',
+    openaiProviderCopy: 'Копировать провайдера',
+    openaiProviderProfile: 'Имя профиля',
+    openaiProviderActions: 'Действия',
+    openaiProviderLimits: 'Лимиты провайдера',
+    openaiProviderLimitsLoad: 'Обновить лимиты провайдера',
+    openaiProviderOverview: 'Обзор NeuralDeep',
+    openaiProviderBilling: 'Тариф и оплата',
     openaiConnect:      'Подключиться',
     profileDeleteProtected:'Провайдера по умолчанию нельзя удалить',
     profileSave:        'Сохранить профиль',
@@ -3006,15 +3101,9 @@ function applyLang(l, silent) {
   document.querySelectorAll('[data-i18n-aria-label]').forEach(el => {
     el.setAttribute('aria-label', t(el.dataset.i18nAriaLabel));
   });
-  const keyField = document.getElementById('openai-api-key');
-  const eyeButton = document.getElementById('openai-eye-btn');
-  if (keyField && eyeButton) {
-    const eyeKey = keyField.type === 'text' ? 'openaiHideKey' : 'openaiShowKey';
-    eyeButton.title = t(eyeKey);
-    eyeButton.setAttribute('aria-label', t(eyeKey));
-  }
   queueMicrotask(updateSettingsDockLabels);
   queueMicrotask(syncDebugControls);
+  window.OpenAIProviderManager?.refresh();
   // Sync header label
   document.getElementById('lang-label').textContent = l === 'en' ? 'RU' : 'EN';
   // Sync segmented lang control in drawer
@@ -3246,7 +3335,7 @@ const CFG_OPENAI_PARAMETER_FIELDS = {
 function openAIParameterDefaults(config = openAIConfig) {
   const id = config.id || localStorage.getItem('ai_openai_active_profile');
   const provider = CFG_OPENAI_PROVIDERS.find(provider => provider.id === id) || CFG_OPENAI_PROVIDERS[0] || {};
-  return { ...provider, ...config.parameterDefaults };
+  return { ...CFG_OPENAI_DEFAULT_AGENT.config, ...provider, model:provider.catalogModel, ...config.parameterDefaults };
 }
 function readOpenAIParameter(key) {
   const field = document.getElementById(CFG_OPENAI_PARAMETER_FIELDS[key]);
@@ -3279,32 +3368,22 @@ function removeOpenAICustomParameter(key, button) {
   const value = readOpenAIParameter(key);
   const state = openAIConfig.parameterOverrides?.[key];
   const previous = state ? { ...state } : { custom: value, mode: 'custom' };
-  const profileId = localStorage.getItem('ai_openai_active_profile');
-  button.parentElement.querySelector('.parameter-undo')?.remove();
+  const owner = () => key==='baseUrl' ? activeOpenAIProviderId() : window.OpenAIAgents?.active;
+  const ownerId = owner();
+  ParameterToggle.cancelUndo(button);
   delete openAIConfig.parameterOverrides?.[key];
   writeOpenAIParameter(key, openAIParameterDefaults()[key]);
   syncOpenAIToolControls();
   commitOpenAISettings();
   syncOpenAIParameterToggles();
-  const note = document.createElement('span');
-  note.className = 'parameter-undo';
-  note.setAttribute('role', 'status');
-  note.append('Custom data removed.');
-  const undo = document.createElement('button');
-  undo.type = 'button'; undo.textContent = 'Undo';
-  note.appendChild(undo);
-  button.after(note);
-  const timer = setTimeout(() => note.remove(), 3000);
-  undo.onclick = event => {
-    event.preventDefault(); event.stopPropagation();
-    clearTimeout(timer); note.remove();
-    if (localStorage.getItem('ai_openai_active_profile') !== profileId) return;
+  ParameterToggle.offerUndo(button, lang, () => {
+    if (owner()!==ownerId || openAIConfig.parameterOverrides?.[key]) return;
     openAIConfig.parameterOverrides = { ...openAIConfig.parameterOverrides, [key]: previous };
     writeOpenAIParameter(key, value);
     syncOpenAIToolControls();
     commitOpenAISettings();
     syncOpenAIParameterToggles();
-  };
+  });
 }
 
 function initOpenAIParameterToggles() {
@@ -3330,6 +3409,7 @@ function initOpenAIParameterToggles() {
       row.append(status);
     }
     field.addEventListener('input', () => {
+      ParameterToggle.cancelUndo(button);
       const value = readOpenAIParameter(key);
       openAIConfig.parameterOverrides = { ...openAIConfig.parameterOverrides, [key]: { custom: value, mode: value === openAIParameterDefaults()[key] ? 'default' : 'custom' } };
       syncOpenAIParameterToggles();
@@ -3345,6 +3425,7 @@ function initOpenAIParameterToggles() {
       const state = openAIConfig.parameterOverrides?.[key] || { custom: readOpenAIParameter(key), mode: 'custom' };
       const choice = event.target.closest('button[data-mode]');
       if (!choice || choice.disabled || state.mode === choice.dataset.mode) return;
+      ParameterToggle.cancelUndo(button);
       state.mode = choice.dataset.mode;
       openAIConfig.parameterOverrides = { ...openAIConfig.parameterOverrides, [key]: state };
       writeOpenAIParameter(key, state.mode === 'default' ? defaults[key] : state.custom);
@@ -3361,7 +3442,9 @@ function normalizeOpenAIConfig(value = {}) {
   const providerId = value.id || localStorage.getItem('ai_openai_active_profile');
   const provider = CFG_OPENAI_PROVIDERS.find(item => item.id === providerId);
   const { id, name, ...defaults } = provider || CFG_OPENAI_PROVIDERS[0] || {};
-  const merged = { ...defaults, ...value };
+  const fallback = {...CFG_OPENAI_DEFAULT_AGENT.config,...defaults,model:defaults.catalogModel ?? CFG_OPENAI_DEFAULT_AGENT.model};
+  const merged = { ...fallback, ...value, model:value.model ?? value.catalogModel ?? fallback.model };
+  delete merged.catalogModel;
   delete merged.serverProfile;
   if (value.maxCompletionTokens == null && value.maxTokens != null) merged.maxCompletionTokens = value.maxTokens;
   delete merged.maxTokens;
@@ -3371,11 +3454,12 @@ function normalizeOpenAIConfig(value = {}) {
     Object.keys(CFG_OPENAI_PARAMETER_FIELDS).forEach(key => {
       if (document.getElementById(CFG_OPENAI_PARAMETER_FIELDS[key])?.type === 'checkbox') return;
       const state = merged.parameterOverrides[key];
-      const wasDefault = state ? state.mode === 'default' : value[key] == null || value[key] === value.parameterDefaults?.[key] || value[key] === provider[key];
-      if (wasDefault) merged[key] = provider[key];
-      else if (!state) merged.parameterOverrides[key] = { custom: value[key], mode: 'custom' };
+      const stored = key === 'model' ? value.model ?? value.catalogModel : value[key];
+      const wasDefault = state ? state.mode === 'default' : stored == null || stored === fallback[key];
+      if (wasDefault) merged[key] = fallback[key];
+      else if (!state) merged.parameterOverrides[key] = { custom: stored, mode: 'custom' };
     });
-    merged.parameterDefaults = Object.fromEntries(Object.keys(CFG_OPENAI_PARAMETER_FIELDS).map(key => [key, provider[key]]));
+    merged.parameterDefaults = Object.fromEntries(Object.keys(CFG_OPENAI_PARAMETER_FIELDS).map(key => [key, fallback[key]]));
   } else if (!merged.parameterDefaults) {
     merged.parameterDefaults = Object.fromEntries(Object.keys(CFG_OPENAI_PARAMETER_FIELDS).map(key => [key, merged[key]]));
   }
@@ -3390,15 +3474,27 @@ let openAIConfig = (() => {
   catch (_) { return normalizeOpenAIConfig(); }
 })();
 let responseParseEnabled = (localStorage.getItem('ai_response_parse_reply') ?? localStorage.getItem('ai_openai_parse_legacy_reply')) !== 'false';
-let openAIApiKey = localStorage.getItem('ai_openai_key') ?? sessionStorage.getItem('ai_openai_key') ?? '';
-localStorage.setItem('ai_openai_key', openAIApiKey);
-sessionStorage.removeItem('ai_openai_key');
+const openAIProviderKeyPrefix = 'ai_openai_provider_key:';
+function activeOpenAIProviderId() {
+  return document.getElementById('openai-profile-select').value || localStorage.getItem('ai_openai_active_profile');
+}
+function openAIProviderKey(id = activeOpenAIProviderId()) {
+  return id ? localStorage.getItem(openAIProviderKeyPrefix + id) ?? '' : '';
+}
 let openAIContextStart = 0;
 let openAIConversationId = sessionStorage.getItem('ai_openai_conversation') || ('openai_' + Date.now().toString(36));
 sessionStorage.setItem('ai_openai_conversation', openAIConversationId);
-let openAIProfiles = (() => { try { const value = JSON.parse(localStorage.getItem('ai_openai_profiles') || '[]'); return Array.isArray(value) ? value.slice(0, 15).map(profile => ({ ...profile, ...normalizeOpenAIConfig(profile), id: profile.id, name: profile.name })) : []; } catch (_) { return []; } })();
+function providerRecord(profile) {
+  const {id,name,baseUrl,useProxy,nameCustom,serverProfile} = profile;
+  const connectionParameters = values => Object.fromEntries(['baseUrl','model'].filter(key=>values?.[key]!==undefined).map(key=>[key,values[key]]));
+  return {id,name,baseUrl:normalizeOpenAIBaseUrl(baseUrl),useProxy:useProxy===true,nameCustom,serverProfile,
+    catalogModel:profile.model ?? profile.catalogModel ?? '',
+    parameterDefaults:connectionParameters(profile.parameterDefaults),parameterOverrides:connectionParameters(profile.parameterOverrides)};
+}
+const legacyOpenAIProfiles = (() => { try { const value = JSON.parse(localStorage.getItem('ai_openai_profiles') || '[]'); return Array.isArray(value) ? value.filter(profile=>profile && typeof profile.id==='string' && typeof profile.name==='string').slice(0,15) : []; } catch (_) { return []; } })();
+let openAIProfiles = legacyOpenAIProfiles.map(profile=>providerRecord({...profile,...normalizeOpenAIConfig(profile)}));
 openAIProfiles = openAIProfiles.filter(profile => profile.id !== 'preset_default');
-const legacyDefault = openAIProfiles.find(profile => profile.id === 'profile_default' && profile.name === profile.model);
+const legacyDefault = openAIProfiles.find(profile => profile.id === 'profile_default' && profile.name === profile.catalogModel);
 if (legacyDefault) {
   openAIProfiles = openAIProfiles.filter(profile => profile !== legacyDefault);
   localStorage.setItem('ai_openai_profiles', JSON.stringify(openAIProfiles));
@@ -3406,17 +3502,24 @@ if (legacyDefault) {
 }
 CFG_OPENAI_PROVIDERS.forEach(provider => {
   if (openAIProfiles.some(profile => profile.id === provider.id)) return;
-  openAIProfiles.push({ ...normalizeOpenAIConfig(provider), id: provider.id, name: provider.name });
+  openAIProfiles.push(providerRecord(provider));
 });
 localStorage.setItem('ai_openai_profiles', JSON.stringify(openAIProfiles));
-if (!openAIProfiles.some(profile => profile.id === localStorage.getItem('ai_openai_active_profile'))) {
-  const provider = openAIProfiles.find(profile => profile.id === CFG_OPENAI_PROVIDERS[0]?.id) || openAIProfiles[0];
-  if (provider) {
-    openAIConfig = normalizeOpenAIConfig(provider);
-    localStorage.setItem('ai_openai_active_profile', provider.id);
-    localStorage.setItem('ai_openai_config', JSON.stringify(openAIConfig));
-  }
+const initialOpenAIProvider = openAIProfiles.find(profile=>profile.id===localStorage.getItem('ai_openai_active_profile'))
+  ?? openAIProfiles.find(profile=>profile.id===CFG_OPENAI_PROVIDERS[0]?.id) ?? openAIProfiles[0];
+if (initialOpenAIProvider) {
+  openAIConfig = normalizeOpenAIConfig({...openAIConfig,...initialOpenAIProvider,model:initialOpenAIProvider.catalogModel});
+  localStorage.setItem('ai_openai_active_profile',initialOpenAIProvider.id);
 }
+const legacyOpenAIKey = localStorage.getItem('ai_openai_key') ?? sessionStorage.getItem('ai_openai_key');
+if (legacyOpenAIKey !== null && activeOpenAIProviderId()) {
+  const slot = openAIProviderKeyPrefix + activeOpenAIProviderId();
+  if (localStorage.getItem(slot) === null) localStorage.setItem(slot, legacyOpenAIKey);
+  localStorage.removeItem('ai_openai_key');
+  sessionStorage.removeItem('ai_openai_key');
+}
+let openAIApiKey = openAIProviderKey();
+
 function isServerOpenAIProfile(config = openAIConfig) {
   return !!config.serverProfile && CFG_OPENAI_PRESETS.some(profile => profile.serverProfile === config.serverProfile);
 }
@@ -3425,17 +3528,29 @@ function openAIPresetDrafts() {
   catch (_) { return {}; }
 }
 function allOpenAIProfiles() {
-  const drafts = openAIPresetDrafts();
   return openAIProfiles;
 }
 window.OpenAIProviderProfiles = {
-  active: () => localStorage.getItem('ai_openai_active_profile'),
-  key: () => openAIApiKey,
+  active: activeOpenAIProviderId,
+  get(id) {
+    const profile = openAIProfiles.find(item => item.id === id);
+    return profile ? {id:profile.id, name:profile.name, url:profile.baseUrl, api_key:openAIProviderKey(id), useProxy:profile.useProxy === true} : null;
+  },
+  key: openAIProviderKey,
+  keyStorageSlot: id => openAIProviderKeyPrefix + id,
   canDelete: id => openAIProfiles.length > 1 && !isDefaultOpenAIProvider(id),
-  setKey(value) {
-    openAIApiKey = value.trim();
-    localStorage.setItem('ai_openai_key', openAIApiKey);
-    syncOpenAIKeyAccess();
+  setKey(id, value) {
+    if (!openAIProfiles.some(profile => profile.id === id)) return;
+    const key = value.trim();
+    if (key !== openAIProviderKey(id)) {
+      localStorage.setItem(openAIProviderKeyPrefix + id, key);
+      window.OpenAIProviderManager?.keyChanged(id);
+    }
+    if (id === activeOpenAIProviderId()) {
+      openAIApiKey = key;
+      const field = document.getElementById('openai-api-key');
+      if (field.value.trim() !== key) syncOpenAIKeyAccess();
+    }
   },
   change(id, action, values = {}) {
     const profile = openAIProfiles.find(item => item.id === id);
@@ -3447,6 +3562,7 @@ window.OpenAIProviderProfiles = {
     if (action === 'delete') {
       if (!this.canDelete(id)) throw new Error('Этот профиль нельзя удалить.');
       openAIProfiles = openAIProfiles.filter(item => item.id !== id);
+      localStorage.removeItem(openAIProviderKeyPrefix + id);
       selected = '';
     } else if (action === 'clone') {
       if (openAIProfiles.length >= 15) throw new Error('Достигнут лимит профилей OpenAI API.');
@@ -3470,11 +3586,14 @@ window.OpenAIProviderProfiles = {
     return selected;
   }
 };
+function activeOpenAIRequestConfig(draft) {
+  return window.OpenAIAgents?.requestConfig(draft ?? readOpenAIForm()) ?? draft ?? openAIConfig;
+}
 function openAIRequestEndpoint(config) {
   return getOpenAIEndpoint(config.baseUrl, config);
 }
 function openAIRequestHeaders(config) {
-  return isServerOpenAIProfile(config) ? { 'Content-Type': 'application/json' } : { 'Authorization': 'Bearer ' + openAIApiKey, 'Content-Type': 'application/json' };
+  return isServerOpenAIProfile(config) ? { 'Content-Type': 'application/json' } : { 'Authorization': 'Bearer ' + (config.apiKey ?? openAIProviderKey(config.id)), 'Content-Type': 'application/json' };
 }
 function syncOpenAIKeyAccess() {
   const shared = isServerOpenAIProfile();
@@ -3484,13 +3603,10 @@ function syncOpenAIKeyAccess() {
   field.disabled = false;
   field.readOnly = shared;
   field.setAttribute('aria-readonly', String(shared));
-  field.type = 'text'; field.classList.remove('credential-visible');
   field.value = shared ? '' : openAIApiKey;
   field.placeholder = shared ? (lang === 'ru' ? 'Ключ хранится на сервере' : 'Key is stored on the server') : '';
   const label = field.closest('label').querySelector('span');
   label.textContent = shared ? (lang === 'ru' ? 'API-ключ · защищённый профиль' : 'API key · protected profile') : t('openaiApiKey');
-  document.getElementById('openai-eye-btn').hidden = shared;
-  document.getElementById('openai-eye-btn').disabled = shared;
   document.getElementById('openai-base-url').readOnly = shared;
   document.getElementById('openai-base-url').setAttribute('aria-readonly', String(shared));
   document.getElementById('openai-model').readOnly = false;
@@ -3514,7 +3630,7 @@ function syncOpenAIPresetReadonly() {
     if (field.tagName === 'TEXTAREA' || field.tagName === 'INPUT' && !['checkbox','radio'].includes(field.type)) { field.readOnly = true; field.setAttribute('aria-readonly', 'true'); }
   });
   let note = document.getElementById('openai-preset-readonly');
-  if (!note) { note = document.createElement('p'); note.id = 'openai-preset-readonly'; note.className = 'api-note'; document.querySelector('#openai-settings .api-settings-head').after(note); }
+  if (!note) { note = document.createElement('p'); note.id = 'openai-preset-readonly'; note.className = 'api-note'; document.querySelector('#openai-settings .openai-toolbar').after(note); }
   note.hidden = !readonly;
   note.textContent = lang === 'ru' ? 'Default / Custom сравнивает исходные настройки профиля с вашими. В запрос отправляется выбранное значение.' : 'Default / Custom compares the original profile settings with yours. The selected value is sent in the request.';
 }
@@ -3595,10 +3711,8 @@ function updateComposerDestination() {
   let name = 'Webhook';
   let detail = `${httpMethod.toUpperCase()} · ${webhookUrl ? shortHost(webhookUrl) : t('composerNotSet')}`;
   if (transportMode === 'openai') {
-    name = 'OpenAI API';
-    const field = document.getElementById('openai-model');
-    const panelOpen = document.getElementById('openai-settings').classList.contains('open');
-    detail = (panelOpen ? field.value.trim() : openAIConfig.model) || t('composerNotSet');
+    name = window.OpenAIAgents?.activeName ?? 'OpenAI API';
+    detail = activeOpenAIRequestConfig().model || t('composerNotSet');
   } else if (transportMode === 'demo') {
     name = 'Stub';
     const field = document.getElementById('demo-preset');
@@ -3614,7 +3728,7 @@ function updateComposerDestination() {
   if (endpointField) {
     let endpoint = webhookUrl;
     if (transportMode === 'openai') {
-      const config = openAIFormInitialized && document.getElementById('openai-settings').classList.contains('open') ? readOpenAIForm() : openAIConfig;
+      const config = activeOpenAIRequestConfig();
       endpoint = openAIRequestEndpoint(config);
     } else if (transportMode === 'demo' || webhookUrl.trimStart().startsWith('{')) {
       endpoint = toolHttpText('Локально · сетевой запрос не отправляется', 'Local · no network request');
@@ -3643,8 +3757,9 @@ function updateTransportUI() {
     summaryDot.className = 'status-dot warn';
     summaryText.textContent = `LOCAL · ${demoConfig.filename}`;
   } else if (transportMode === 'openai') {
-    summaryDot.className = 'status-dot' + ((isServerOpenAIProfile() || openAIApiKey) ? ' online' : '');
-    summaryText.textContent = isServerOpenAIProfile() ? 'Default LLM Provider' : openAIRequestEndpoint(openAIConfig);
+    const agentConfig = activeOpenAIRequestConfig();
+    summaryDot.className = 'status-dot' + ((isServerOpenAIProfile(agentConfig) || agentConfig.apiKey) ? ' online' : '');
+    summaryText.textContent = isServerOpenAIProfile(agentConfig) ? 'Default LLM Provider' : openAIRequestEndpoint(agentConfig);
   } else {
     summaryDot.className = document.getElementById('status-dot').className;
     summaryText.textContent = webhookUrl || '';
@@ -3688,8 +3803,9 @@ function shortHost(value) {
 function updateMobileConnectionSummary() {
   const summary = document.getElementById('mobile-connection-summary');
   if (!summary) return;
+  const agentConfig = activeOpenAIRequestConfig();
   summary.textContent = transportMode === 'demo' ? `LOCAL · ${demoConfig.filename}` : transportMode === 'openai'
-    ? (isServerOpenAIProfile() ? 'Default LLM Provider' : `${openAIConfig.model} · ${shortHost(openAIRequestEndpoint(openAIConfig))}`)
+    ? (isServerOpenAIProfile(agentConfig) ? 'Default LLM Provider' : `${agentConfig.model} · ${shortHost(openAIRequestEndpoint(agentConfig))}`)
     : `${httpMethod.toUpperCase()} · ${shortHost(webhookUrl)}`;
 }
 function openActiveConnection() {
@@ -3907,19 +4023,6 @@ function updateOpenAISettingsPinUI() {
   button.setAttribute('aria-pressed', String(openAISettingsPinned));
   button.title = t(openAISettingsPinned ? 'openaiUnpinTitle' : 'openaiPinTitle');
   label.textContent = t(openAISettingsPinned ? 'openaiUnpin' : 'openaiPin');
-}
-function toggleApiKeyVisibility() {
-  if (isServerOpenAIProfile()) return;
-  const field = document.getElementById('openai-api-key');
-  const visible = !field.classList.contains('credential-visible');
-  field.classList.toggle('credential-visible', visible);
-  const button = document.getElementById('openai-eye-btn');
-  const key = visible ? 'openaiHideKey' : 'openaiShowKey';
-  button.title = t(key);
-  button.setAttribute('aria-label', t(key));
-  button.innerHTML = visible
-    ? '<svg id="openai-eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 3 18 18"/><path d="M10.6 10.6a2 2 0 0 0 2.8 2.8"/><path d="M9.9 4.2A10.5 10.5 0 0 1 12 4c6.5 0 10 8 10 8a18 18 0 0 1-2.2 3.2M6.6 6.6C3.7 8.4 2 12 2 12s3.5 8 10 8a9.8 9.8 0 0 0 4.1-.9"/></svg>'
-    : '<svg id="openai-eye-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
 }
 function readOpenAIForm() {
   const numberValue = (id, fallback) => {
@@ -4220,8 +4323,9 @@ function validateOpenAIDraft() {
     if (field.matches('input,select,textarea')) { field.setAttribute('aria-invalid', 'true'); field.setAttribute('aria-errormessage', note.id); field.closest('.api-field').append(note); }
     else field.after(note);
   };
-  const baseUrl = isServerOpenAIProfile() ? openAIConfig.baseUrl : document.getElementById('openai-base-url').value.trim();
-  const model = document.getElementById('openai-model').value.trim();
+  const config = activeOpenAIRequestConfig(readOpenAIForm());
+  const agentFields = Boolean(window.OpenAIAgents);
+  const {baseUrl, model} = config;
   const temperature = document.getElementById('openai-temperature').value;
   const topP = document.getElementById('openai-top-p').value;
   const maxTokens = document.getElementById('openai-max-completion-tokens').value;
@@ -4234,13 +4338,16 @@ function validateOpenAIDraft() {
     note.className = 'tool-field-error'; note.id = id + '-error'; note.textContent = message;
     field.setAttribute('aria-invalid', 'true'); field.setAttribute('aria-errormessage', note.id);
     const label = field.closest('.api-field');
-    (isKey ? label.firstElementChild : label).append(note);
+    const agentStatus = id.startsWith('openai-agent-') && document.getElementById('openai-agent-connection-status');
+    (agentStatus || (isKey ? label.firstElementChild : label)).append(note);
     errors.push(message);
   };
   try { const url = new URL(baseUrl); if (!/^https?:$/.test(url.protocol)) throw new Error(); }
-  catch (_) { showFieldError('openai-base-url', t('openaiInvalidUrl')); }
-  if (!isServerOpenAIProfile() && !document.getElementById('openai-api-key').value.trim()) showFieldError('openai-api-key', t('openaiMissingKey'));
-  if (!model) showFieldError('openai-model', t('openaiMissingModel'));
+  catch (_) { showFieldError(agentFields ? 'openai-agent-url' : 'openai-base-url', t('openaiInvalidUrl')); }
+  if (!isServerOpenAIProfile(config) && !config.apiKey && (!agentFields || baseUrl)) {
+    showFieldError(agentFields ? 'openai-agent-provider' : 'openai-api-key', t('openaiMissingKey'));
+  }
+  if (!model) showFieldError(agentFields ? 'openai-agent-model' : 'openai-model', t('openaiMissingModel'));
   if (temperature === '' || !Number.isFinite(Number(temperature)) || Number(temperature) < 0 || Number(temperature) > 2) showFieldError('openai-temperature', t('openaiInvalidTemperature'));
   if (topP === '' || !Number.isFinite(Number(topP)) || Number(topP) < 0 || Number(topP) > 1) showFieldError('openai-top-p', t('openaiInvalidTopP'));
   if (maxTokens === '' || !Number.isInteger(Number(maxTokens)) || Number(maxTokens) < 1) showFieldError('openai-max-completion-tokens', t('openaiInvalidMaxTokens'));
@@ -4282,30 +4389,29 @@ function commitOpenAISettings() {
   if (!openAIFormInitialized) populateOpenAIForm();
   const valid = validateOpenAIDraft();
   const cfg = readOpenAIForm();
-  if (!isServerOpenAIProfile(cfg)) openAIApiKey = cfg.apiKey;
+  if (!isServerOpenAIProfile(cfg)) OpenAIProviderProfiles.setKey(cfg.id, cfg.apiKey);
   responseParseEnabled = Boolean(cfg.parseLegacyReplyHtml);
   localStorage.setItem('ai_response_parse_reply', String(responseParseEnabled));
-  localStorage.setItem('ai_openai_key', openAIApiKey);
   document.getElementById('openai-temperature').value = cfg.temperature;
   document.getElementById('openai-top-p').value = cfg.topP;
   document.getElementById('openai-max-completion-tokens').value = cfg.maxCompletionTokens;
   document.getElementById('openai-n').value = cfg.n;
   delete cfg.apiKey;
   openAIConfig = cfg;
-  localStorage.setItem('ai_openai_config', JSON.stringify(openAIConfig));
-  const id = localStorage.getItem('ai_openai_active_profile');
+  const id = cfg.id;
   if (CFG_OPENAI_PRESETS.some(profile => profile.id === id)) {
-    localStorage.setItem('ai_openai_preset_drafts', JSON.stringify({ ...openAIPresetDrafts(), [id]: cfg }));
+    localStorage.setItem('ai_openai_preset_drafts', JSON.stringify({ ...openAIPresetDrafts(), [id]: providerRecord(cfg) }));
   }
-  openAIProfiles = openAIProfiles.map(profile => profile.id === id ? { ...cfg, id: profile.id, name: profile.name } : profile);
+  openAIProfiles = openAIProfiles.map(profile=>profile.id===id
+    ? providerRecord({...profile,...cfg,id:profile.id,name:profile.name})
+    : profile);
   localStorage.setItem('ai_openai_profiles', JSON.stringify(openAIProfiles));
   if (valid) setAutosaveStatus('openai-autosave-status', '');
+  window.OpenAIProviderManager?.refresh();
   updateTransportUI();
   updateOpenAIRequestPreview();
   return valid;
 }
-let profileNameEditMode = '';
-let profileNameEditTarget = '';
 function isDefaultOpenAIProvider(id) {
   return [...CFG_OPENAI_PROVIDERS, ...CFG_OPENAI_PRESETS].some(provider => provider.id === id);
 }
@@ -4313,6 +4419,8 @@ function syncOpenAIProfileActions() {
   const selected = document.getElementById('openai-profile-select')?.value || '';
   const remove = document.getElementById('openai-profile-delete');
   if (selected) localStorage.setItem('ai_openai_active_profile', selected);
+  openAIApiKey = openAIProviderKey(selected);
+  window.OpenAIProviderManager?.refresh();
   const shared = CFG_OPENAI_PRESETS.some(profile => profile.id === selected);
   if (remove) {
     const protectedProvider = isDefaultOpenAIProvider(selected);
@@ -4323,7 +4431,9 @@ function syncOpenAIProfileActions() {
     remove.title = t(label);
     remove.setAttribute('aria-label', t(label));
   }
-  document.querySelector('#openai-profile-combo .profile-pencil').disabled = shared;
+  const name = document.getElementById('openai-profile-name');
+  name.value = document.getElementById('openai-profile-select').selectedOptions[0]?.textContent ?? '';
+  name.readOnly = shared;
   syncOpenAIKeyAccess();
 }
 function renderOpenAIProfiles() {
@@ -4339,59 +4449,33 @@ function renderOpenAIProfiles() {
   });
   if ([...select.options].some(option => option.value === selected)) select.value = selected;
   syncOpenAIProfileActions();
-}
-function beginOpenAIProfileNameEdit(forceNew = false) {
-  if (isServerOpenAIProfile() && !forceNew) return;
-  const select = document.getElementById('openai-profile-select');
-  const profile = openAIProfiles.find(item => item.id === select.value);
-  profileNameEditMode = forceNew || !profile ? 'new' : 'rename';
-  profileNameEditTarget = profileNameEditMode === 'rename' ? profile.id : '';
-  const input = document.getElementById('openai-profile-name');
-  input.value = profileNameEditMode === 'rename' ? profile.name : '';
-  document.getElementById('openai-profile-combo').classList.add('editing');
-  setTimeout(() => { input.focus(); input.select(); }, 0);
-}
-function cancelOpenAIProfileNameEdit() {
-  profileNameEditMode = '';
-  profileNameEditTarget = '';
-  document.getElementById('openai-profile-combo').classList.remove('editing');
-  document.getElementById('openai-profile-name').value = '';
-  setAutosaveStatus('openai-autosave-status', '');
+  window.OpenAIAgents?.syncProviders();
 }
 function handleOpenAIProfileNameKey(event) {
-  if (event.key === 'Enter') { event.preventDefault(); commitOpenAIProfileName(); }
-  else if (event.key === 'Escape') { event.preventDefault(); cancelOpenAIProfileNameEdit(); document.getElementById('openai-profile-select').focus(); }
+  if (event.key === 'Enter') { event.preventDefault(); event.target.blur(); }
+  else if (event.key === 'Escape') {
+    event.preventDefault();
+    event.target.value = document.getElementById('openai-profile-select').selectedOptions[0]?.textContent ?? '';
+    event.target.blur();
+  }
 }
 function commitOpenAIProfileName() {
-  if (!profileNameEditMode) return;
   const input = document.getElementById('openai-profile-name');
-  const name = input.value.trim().replace(/[<>]/g, '').slice(0, 32);
-  if (!name) return setAutosaveStatus('openai-autosave-status', t('profileNameMissing'), 'error');
-  const duplicate = openAIProfiles.find(profile => profile.name.toLocaleLowerCase() === name.toLocaleLowerCase() && profile.id !== profileNameEditTarget);
-  if (duplicate) return setAutosaveStatus('openai-autosave-status', t('profileDuplicate'), 'error');
-  let profile;
-  if (profileNameEditMode === 'rename') {
-    profile = openAIProfiles.find(item => item.id === profileNameEditTarget);
-    if (!profile) return cancelOpenAIProfileNameEdit();
-    profile = { ...profile, name };
-    openAIProfiles = openAIProfiles.map(item => item.id === profile.id ? profile : item);
-  } else {
-    if (!commitOpenAISettings()) return;
-    if (openAIProfiles.length >= 15) return setAutosaveStatus('openai-autosave-status', t('profileLimit'), 'error');
-    profile = { id: 'profile_' + Date.now().toString(36), name, ...openAIConfig };
-    openAIProfiles = [profile, ...openAIProfiles];
+  const profile = openAIProfiles.find(item => item.id === activeOpenAIProviderId());
+  if (!profile || input.readOnly) return;
+  const name = input.value.trim().replace(/[<>]/g, '');
+  if (name === profile.name) { input.value = name; return; }
+  const duplicate = openAIProfiles.some(item => item.id !== profile.id && item.name.toLowerCase() === name.toLowerCase());
+  if (!name || duplicate) {
+    input.value = profile.name;
+    setAutosaveStatus('openai-autosave-status', t(name ? 'profileDuplicate' : 'profileNameMissing'), 'error');
+    return;
   }
-  localStorage.setItem('ai_openai_profiles', JSON.stringify(openAIProfiles));
-  cancelOpenAIProfileNameEdit();
-  renderOpenAIProfiles();
-  document.getElementById('openai-profile-select').value = profile.id;
-  syncOpenAIProfileActions();
+  const defaults = CFG_OPENAI_PROVIDERS.find(item=>item.id===profile.id);
+  OpenAIProviderProfiles.change(profile.id, 'update', {
+    name, ...(defaults && name!==defaults.name ? {nameCustom:name} : {})
+  });
   setAutosaveStatus('openai-autosave-status', '');
-}
-function saveOpenAIProfile() {
-  profileNameEditMode = 'new';
-  profileNameEditTarget = '';
-  commitOpenAIProfileName();
 }
 function createOpenAIProfile(clone = false) {
   commitOpenAISettings();
@@ -4408,7 +4492,7 @@ function createOpenAIProfile(clone = false) {
   }
   const config = clone ? JSON.parse(JSON.stringify(openAIConfig)) : normalizeOpenAIConfig({ baseUrl: '', model: '', systemPrompt: '', tools: [], forcedTool: '' });
   delete config.serverProfile;
-  const profile = { ...config, id: 'profile_' + crypto.randomUUID(), name };
+  const profile = providerRecord({ ...config, id:'profile_'+crypto.randomUUID(), name });
   openAIProfiles.push(profile);
   localStorage.setItem('ai_openai_profiles', JSON.stringify(openAIProfiles));
   renderOpenAIProfiles();
@@ -4417,20 +4501,15 @@ function createOpenAIProfile(clone = false) {
 }
 function cloneOpenAIProfile() { createOpenAIProfile(true); }
 function loadOpenAIProfile(id) {
-  stopToolChain('', true);
-  resetOpenAIToolTurn();
   clearTimeout(openAIAutosaveTimer);
   const profile = allOpenAIProfiles().find(item => item.id === id);
-  document.querySelectorAll('.parameter-undo').forEach(note => note.remove());
+  ParameterToggle.cancelUndo(document.getElementById('openai-default-baseUrl'));
   syncOpenAIProfileActions();
-  if (!profile) { cancelOpenAIProfileNameEdit(); return; }
+  if (!profile) return;
   openAIConfig = normalizeOpenAIConfig(profile);
   syncOpenAIKeyAccess();
   responseParseEnabled = Boolean(openAIConfig.parseLegacyReplyHtml ?? responseParseEnabled);
-  localStorage.setItem('ai_openai_config', JSON.stringify(openAIConfig));
   localStorage.setItem('ai_response_parse_reply', String(responseParseEnabled));
-  openAIConversationId = profile.id;
-  sessionStorage.setItem('ai_openai_conversation', openAIConversationId);
   document.getElementById('openai-base-url').value = isServerOpenAIProfile() ? '' : openAIConfig.baseUrl;
   openAIProxyControl.set(!isServerOpenAIProfile() && openAIConfig.useProxy);
   document.getElementById('openai-model').value = openAIConfig.model;
@@ -4447,19 +4526,6 @@ function loadOpenAIProfile(id) {
   renderOpenAITools(openAIConfig.tools);
   openAIFormInitialized = true;
   updateTransportUI(); updateOpenAIRequestPreview();
-  setAutosaveStatus('openai-autosave-status', '');
-}
-function deleteOpenAIProfile() {
-  const select = document.getElementById('openai-profile-select');
-  if (!select.value || isDefaultOpenAIProvider(select.value)) return;
-  openAIProfiles = openAIProfiles.filter(profile => profile.id !== select.value);
-  localStorage.setItem('ai_openai_profiles', JSON.stringify(openAIProfiles));
-  select.value = '';
-  localStorage.removeItem('ai_openai_active_profile');
-  renderOpenAIProfiles();
-  loadOpenAIProfile(select.value);
-  openAIConversationId = 'openai_' + Date.now().toString(36);
-  sessionStorage.setItem('ai_openai_conversation', openAIConversationId);
   setAutosaveStatus('openai-autosave-status', '');
 }
 function getOpenAIEndpoint(baseUrl, config = openAIConfig) {
@@ -4482,7 +4548,7 @@ function buildOpenAIRequest(config, context, currentText) {
   return body;
 }
 function getOpenAIRequestPreviewData() {
-  const config = readOpenAIForm();
+  const config = activeOpenAIRequestConfig(readOpenAIForm());
   return { endpoint: openAIRequestEndpoint(config), body: buildOpenAIRequest(config, [], ''), currentText: '' };
 }
 function updateOpenAIRequestPreview() {
@@ -4491,7 +4557,7 @@ function updateOpenAIRequestPreview() {
   const json = document.getElementById('openai-preview-json');
   if (!json) return;
   const preview = getOpenAIRequestPreviewData();
-  const config = readOpenAIForm();
+  const config = activeOpenAIRequestConfig(readOpenAIForm());
   const headers = isServerOpenAIProfile(config)
     ? 'Content-Type: application/json'
     : 'Content-Type: application/json\nAuthorization: Bearer $OPENAI_API_KEY';
@@ -4509,7 +4575,7 @@ function shellQuote(value) {
 }
 function copyOpenAICurl() {
   const preview = getOpenAIRequestPreviewData();
-  const auth = isServerOpenAIProfile() ? '' : " -H 'Authorization: Bearer $OPENAI_API_KEY'";
+  const auth = isServerOpenAIProfile(activeOpenAIRequestConfig()) ? '' : " -H 'Authorization: Bearer $OPENAI_API_KEY'";
   const command = `curl ${shellQuote(new URL(preview.endpoint, location.href).href)} -H 'Content-Type: application/json'${auth} --data ${shellQuote(JSON.stringify(preview.body))}`;
   copyText(command).then(() => toast(t('copiedCurl')));
 }
@@ -5256,7 +5322,6 @@ function renderAgentText(raw, allowHtml = true) {
 
 // ── MESSAGES ──
 const messagesEl = document.getElementById('messages');
-const msgStore = [];
 
 function makeMsgMeta(role, text, row, bubble) {
   const meta = document.createElement('div');
@@ -5277,9 +5342,8 @@ function makeMsgMeta(role, text, row, bubble) {
   }
 
   if (role === 'user') {
-    const idx = msgStore.push(text) - 1;
-    meta.appendChild(mkBtn(SVG_EDIT,   t('btnEdit'),   '',       () => { editMessage(idx); showPopup(t('toastEdited')); }));
-    meta.appendChild(mkBtn(SVG_RESEND, t('btnResend'), '',       () => { reSend(idx); showPopup(t('toastResent')); }));
+    meta.appendChild(mkBtn(SVG_EDIT,   t('btnEdit'),   '',       () => { editMessage(text); showPopup(t('toastEdited')); }));
+    meta.appendChild(mkBtn(SVG_RESEND, t('btnResend'), '',       () => { reSend(text); showPopup(t('toastResent')); }));
     meta.appendChild(mkBtn(SVG_DELETE, t('btnDelete'), 'del-btn',() => deleteMessage(row)));
   } else {
     meta.appendChild(mkBtn(SVG_DELETE, t('btnDelete'), 'del-btn',() => deleteMessage(row)));
@@ -5430,10 +5494,13 @@ function appendDebugLegacy(row, debugData) {
 
 const SVG_DEBUG_COPY = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
 
-function sanitizeDebugValue(value) {
-  if (typeof value === 'string' && openAIApiKey && value.includes(openAIApiKey)) return value.split(openAIApiKey).join('$OPENAI_API_KEY');
-  if (Array.isArray(value)) return value.map(sanitizeDebugValue);
-  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitizeDebugValue(item)]));
+function sanitizeDebugValue(value, keys = allOpenAIProfiles().map(profile=>openAIProviderKey(profile.id)).filter(Boolean).sort((a,b)=>b.length-a.length)) {
+  if (typeof value === 'string') {
+    for (const key of keys) value = value.split(key).join('$OPENAI_API_KEY');
+    return value;
+  }
+  if (Array.isArray(value)) return value.map(item=>sanitizeDebugValue(item,keys));
+  if (value && typeof value === 'object') return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, sanitizeDebugValue(item,keys)]));
   return value;
 }
 function normalizeUsage(rawUsage) {
@@ -5883,8 +5950,7 @@ function appendDebug(row, debugData) {
   wrap.appendChild(dbgWrap);
 }
 
-function editMessage(idx) {
-  const text = msgStore[idx];
+function editMessage(text) {
   if (!text) return;
   const input = document.getElementById('msg-input');
   input.value = text;
@@ -5893,10 +5959,8 @@ function editMessage(idx) {
   input.setSelectionRange(input.value.length, input.value.length);
 }
 
-function reSend(idx) {
-  if (isThinking) return;
-  const text = msgStore[idx];
-  if (!text) return;
+function reSend(text) {
+  if (isThinking || !text) return;
   const input = document.getElementById('msg-input');
   input.value = text;
   sendMessage();
@@ -6291,6 +6355,7 @@ async function continueOpenAIWithToolResults() {
   const siteAvatar = siteRow.querySelector('.avatar'); siteAvatar.classList.add('http-avatar'); siteAvatar.setAttribute('aria-label',toolHttpText('Запрос сайта', 'Site request'));
   siteAvatar.innerHTML = '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="3"/><path d="M3 11h26M19 8h2m2 0h2M9 19h14m-4-4 4 4-4 4"/></svg>';
   isThinking = true; syncToolReturnButtons(turn); updateSendState(); showTyping();
+  const chatSpacer = document.getElementById('msg-spacer');
   const abortCtrl = new AbortController();
   toolChain.controller = abortCtrl;
   const timeoutId = setTimeout(() => abortCtrl.abort(), CFG_REQUEST_TIMEOUT_MS);
@@ -6299,6 +6364,7 @@ async function continueOpenAIWithToolResults() {
     const res = await fetchWithRequestDebug(openAIRequestEndpoint(requestConfig), { method: 'POST', headers: openAIRequestHeaders(requestConfig), body: JSON.stringify(payload), signal: abortCtrl.signal }, null, requestConfig.useProxy);
     clearTimeout(timeoutId);
     const data = await res.json();
+    if (!chatSpacer.isConnected) return;
     if (!res.ok) throw new Error(data?.error?.message || `HTTP ${res.status}: ${res.statusText}`);
     hideTyping();
     const choice = data?.choices?.[0];
@@ -6322,6 +6388,7 @@ async function continueOpenAIWithToolResults() {
     appendDebug(row, adaptOpenAIDebug(data, { endpoint: openAIRequestEndpoint(requestConfig), useProxy:requestConfig.useProxy, payload, status: res.status, statusText: res.statusText, elapsed }));
     if (calls.length) showOpenAIToolResults(calls, payload, choice.message, row, requestConfig); else resetOpenAIToolTurn();
   } catch (err) {
+    if (!chatSpacer.isConnected) return;
     if (toolChain.active) stopToolChain(toolHttpText('Ошибка LLM модели. Повторите шаг вручную.', 'Model error. Retry the step manually.'));
     clearTimeout(timeoutId); hideTyping();
     appendError(err.name === 'AbortError' ? t('errTimeoutMsg') : err.message, err.name === 'AbortError' ? 'errTimeout' : 'errNetwork');
@@ -6329,7 +6396,7 @@ async function continueOpenAIWithToolResults() {
 }
 
 async function sendOpenAIMessage(text) {
-  if (!commitOpenAISettings()) {
+  if (!window.OpenAIAgents || !commitOpenAISettings()) {
     openOpenAISettings(false);
     validateOpenAIDraft();
     showPopup(t('toastNoOpenAI'), { type: 'warn' });
@@ -6338,8 +6405,8 @@ async function sendOpenAIMessage(text) {
   }
   resetOpenAIToolTurn();
   startToolChain();
-  const requestConfig = { ...openAIConfig };
-  const payload = buildOpenAIRequest(requestConfig, getOpenAIContext(text), text);
+  const requestConfig = activeOpenAIRequestConfig();
+  const payload = buildOpenAIRequest(requestConfig, getOpenAIContext(text, requestConfig.includeContext), text);
   const input = document.getElementById('msg-input');
   input.value = ''; resizeTextarea(input); input.blur();
   appendMessage('user', text);
@@ -6348,6 +6415,7 @@ async function sendOpenAIMessage(text) {
   document.getElementById('openai-status-dot').className = 'status-dot thinking';
   document.getElementById('connection-summary-dot').className = 'status-dot thinking';
   showTyping();
+  const chatSpacer = document.getElementById('msg-spacer');
   const abortCtrl = new AbortController();
   toolChain.controller = abortCtrl;
   const timeoutId = setTimeout(() => abortCtrl.abort(), CFG_REQUEST_TIMEOUT_MS);
@@ -6360,6 +6428,7 @@ async function sendOpenAIMessage(text) {
     }, null, requestConfig.useProxy);
     clearTimeout(timeoutId);
     const responseText = await res.text();
+    if (!chatSpacer.isConnected) return;
     let data;
     try { data = responseText ? JSON.parse(responseText) : {}; }
     catch (_) { throw new Error(t('errParseMsg')); }
@@ -6385,6 +6454,7 @@ async function sendOpenAIMessage(text) {
     document.getElementById('openai-status-dot').className = 'status-dot online';
     document.getElementById('connection-summary-dot').className = 'status-dot online';
   } catch (err) {
+    if (!chatSpacer.isConnected) return;
     if (toolChain.active) stopToolChain(toolHttpText('Ошибка LLM модели. Повторите шаг вручную.', 'Model error. Retry the step manually.'));
     clearTimeout(timeoutId); hideTyping();
     const isTimeout = err.name === 'AbortError';
@@ -6394,6 +6464,7 @@ async function sendOpenAIMessage(text) {
   } finally {
     toolChain.controller = null; clearTimeout(timeoutId);
     isThinking = false;
+    if (!chatSpacer.isConnected) updateTransportUI();
     updateSendState();
   }
 }
@@ -6609,13 +6680,34 @@ async function sendMessage() {
 
 }
 
-function clearChat(anchor) {
+function clearChat() {
+  const undoPopup = document.getElementById('chat-undo-toast');
+  if (undoPopup.classList.contains('show') && !messagesEl.querySelector('.msg-row')) return;
+
+  const interruptedToolTurn = Boolean(pendingOpenAIToolTurn);
   cancelWebhookWaits();
   stopToolChain('', true);
   resetOpenAIToolTurn();
   cancelDemoRequest();
+  hideTyping();
+  if (pendingNetworkDebug) {
+    const row = pendingNetworkDebug;
+    pendingNetworkDebug = null;
+    const wasOpen = row.querySelector('.debug-block')?.open;
+    row.querySelector('.debug-block-wrap')?.remove();
+    row.debugContract.summary.status = 'error';
+    row.debugContract.error = toolHttpText('Запрос отменён при очистке чата.', 'Request cancelled when clearing chat.');
+    appendDebug(row, row.debugContract);
+    const debug = row.querySelector('.debug-block');
+    if (debug && wasOpen != null) debug.open = wasOpen;
+  }
+  const historySelector = '.msg-row, .suggestions-row:not([data-initial])';
+  const history = [...messagesEl.querySelectorAll(historySelector)];
+  const messageCount = messagesEl.querySelectorAll('.msg-row').length;
+  const previous = { conversation: openAIConversationId, contextStart: openAIContextStart, suggestions: recentSuggestions, scrollTop: messagesEl.scrollTop };
   openAIContextStart = 0;
-  openAIConversationId = 'openai_' + Date.now().toString(36);
+  const clearedConversation = 'openai_' + Date.now().toString(36);
+  openAIConversationId = clearedConversation;
   sessionStorage.setItem('ai_openai_conversation', openAIConversationId);
   messagesEl.classList.remove('has-chat');
   messagesEl.innerHTML = '';
@@ -6632,7 +6724,29 @@ function clearChat(anchor) {
   addWelcomeLab(w);
   recentSuggestions = [];
   showSuggestions(INITIAL_SUGGESTIONS, false);
-  toast(t('toastCleared'));
+  if (!messageCount) {
+    toast(t('toastCleared'));
+    return;
+  }
+
+  hidePopup();
+  showChatUndo(t('toastCleared'), () => {
+    const currentHistory = messagesEl.querySelector(historySelector);
+    if (!currentHistory && !interruptedToolTurn && openAIConversationId === clearedConversation) {
+      openAIConversationId = previous.conversation;
+      openAIContextStart = previous.contextStart;
+      sessionStorage.setItem('ai_openai_conversation', openAIConversationId);
+    } else {
+      openAIContextStart += messageCount;
+    }
+    const restored = document.createDocumentFragment();
+    restored.append(...history);
+    messagesEl.insertBefore(restored, currentHistory);
+    messagesEl.classList.add('has-chat');
+    recentSuggestions = [...new Set([...recentSuggestions, ...previous.suggestions])];
+    renderSuggestionMenu();
+    if (!currentHistory) messagesEl.scrollTop = previous.scrollTop;
+  }, undoPopup);
 }
 
 // ── SUGGESTIONS ──
@@ -6767,11 +6881,16 @@ function sendSuggestion(text) {
 renderOpenAITools(openAIConfig.tools);
 document.getElementById('openai-api-key').addEventListener('input', event => {
   if (isServerOpenAIProfile()) return;
-  openAIApiKey = event.target.value.trim();
-  localStorage.setItem('ai_openai_key', openAIApiKey);
+  OpenAIProviderProfiles.setKey(activeOpenAIProviderId(), event.target.value);
+});
+window.addEventListener('storage', event => {
+  if (event.key !== openAIProviderKeyPrefix + activeOpenAIProviderId()) return;
+  openAIApiKey = openAIProviderKey();
+  syncOpenAIKeyAccess();
+  updateTransportUI();
 });
 document.getElementById('openai-settings').addEventListener('input', event => {
-  if (event.target.id !== 'openai-profile-name') scheduleOpenAIAutosave();
+  if (!['openai-profile-name','openai-agent-name'].includes(event.target.id)) scheduleOpenAIAutosave();
 });
 window.addEventListener('pagehide', () => { if (openAIAutosaveTimer) commitOpenAISettings(); });
 function updateSettingsDockLabels() { window.appWorkspace?.refreshLabels(); renderSuggestionMenu(); }
@@ -6851,16 +6970,12 @@ openAIPreviewDetails.addEventListener('toggle', () => {
 new MutationObserver(updateOpenAIRequestPreview).observe(messagesEl, { childList: true, subtree: true, characterData: true });
 function resizeTextarea(el) { el.style.height='auto'; el.style.height=Math.min(el.scrollHeight,140)+'px'; updateSendState(); }
 
-let pendingDeletion = null;
-
-function showPopup(message, options = {}) {
-  const el = document.getElementById('toast');
+function showPopup(message, options = {}, el = document.getElementById('toast')) {
   const controlsBottom = Math.max(document.querySelector('body > header').getBoundingClientRect().bottom, ...[...document.querySelectorAll('.workspace-panel:not([hidden]) .workspace-panel-head')].map(head => head.getBoundingClientRect().bottom));
-  el.style.top = (controlsBottom + 8) + 'px';
-  clearTimeout(el._t);
-  clearInterval(el._iv);
-  el.classList.remove('show');
-  el.innerHTML = '';
+  el.parentElement.style.top = (controlsBottom + 8) + 'px';
+  hidePopup(el);
+  const duration = options.duration || 2200;
+  const deadline = performance.now() + duration;
 
   const text = document.createElement('span');
   text.textContent = message;
@@ -6874,23 +6989,24 @@ function showPopup(message, options = {}) {
   el.appendChild(text);
 
   if (options.countdown && options.duration) {
+    ParameterToggle.setUndoProgress(el, duration, deadline);
     const cd = document.createElement('span');
     cd.className = 'toast-countdown';
-    let secs = Math.ceil(options.duration / 1000);
-    cd.textContent = secs;
+    cd.setAttribute('aria-hidden', 'true');
+    const tick = () => { cd.textContent = Math.max(1, Math.ceil((deadline - performance.now()) / 1000)); };
+    tick();
     el.appendChild(cd);
-    el._iv = setInterval(() => {
-      secs--;
-      if (secs > 0) cd.textContent = secs;
-      else clearInterval(el._iv);
-    }, 1000);
+    el._iv = setInterval(tick, 1000);
   }
 
   if (options.actionLabel && typeof options.onAction === 'function') {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.textContent = options.actionLabel;
-    btn.onclick = () => { options.onAction(); hidePopup(); };
+    btn.onclick = () => {
+      hidePopup(el);
+      if (performance.now() < deadline) options.onAction();
+    };
     el.appendChild(btn);
   }
 
@@ -6899,66 +7015,47 @@ function showPopup(message, options = {}) {
     x.type = 'button';
     x.className = 'toast-close';
     x.textContent = '×';
-    x.onclick = hidePopup;
+    x.setAttribute('aria-label', lang === 'ru' ? 'Закрыть уведомление' : 'Dismiss notification');
+    x.onclick = () => hidePopup(el);
     el.appendChild(x);
   }
 
   el.classList.toggle('warn', options.type === 'warn');
   void el.offsetHeight;
   el.classList.add('show');
-  el._t = setTimeout(() => { hidePopup(); }, options.duration || 2200);
+  el._t = setTimeout(() => hidePopup(el), Math.max(0, deadline - performance.now()));
 }
 
 function toast(msg) {
   showPopup(msg);
 }
 
-function hidePopup() {
-  const el = document.getElementById('toast');
+function hidePopup(el = document.getElementById('toast')) {
   clearTimeout(el._t);
   clearInterval(el._iv);
-  el.classList.remove('show');
+  el.classList.remove('show', 'undo-progress');
+  el.replaceChildren();
+}
+
+function showChatUndo(message, restore, popup) {
+  showPopup(message, {
+    actionLabel: t('btnUndo'),
+    onAction: () => { restore(); showPopup(t('toastUndone'), {}, popup); },
+    duration: CFG_UNDO_TIMEOUT_MS,
+    closable: true,
+    countdown: true,
+  }, popup);
 }
 
 function deleteMessage(row) {
   if (!row || !row.parentNode) return;
   if (row.querySelector('#openai-tool-results')) { stopToolChain('', true); resetOpenAIToolTurn(); }
-  if (pendingDeletion && pendingDeletion.timeoutId) {
-    clearTimeout(pendingDeletion.timeoutId);
-    pendingDeletion = null;
-  }
-
   const parent = row.parentNode;
   const nextSibling = row.nextSibling;
   row.remove();
-
-  pendingDeletion = {
-    row,
-    parent,
-    nextSibling,
-    timeoutId: setTimeout(() => {
-      pendingDeletion = null;
-      hidePopup();
-    }, CFG_UNDO_TIMEOUT_MS)
-  };
-
-  showPopup(t('toastDeleted'), {
-    actionLabel: t('btnUndo'),
-    onAction: undoDelete,
-    duration: CFG_UNDO_TIMEOUT_MS,
-    closable: true,
-    countdown: true,
+  showChatUndo(t('toastDeleted'), () => {
+    parent.insertBefore(row, nextSibling?.parentNode === parent ? nextSibling : null);
   });
-}
-
-function undoDelete() {
-  if (!pendingDeletion) return;
-  const { row, parent, nextSibling, timeoutId } = pendingDeletion;
-  clearTimeout(timeoutId);
-  pendingDeletion = null;
-  if (nextSibling) parent.insertBefore(row, nextSibling);
-  else parent.appendChild(row);
-  toast(t('toastUndone'));
 }
 
 function copySession() {
@@ -7020,19 +7117,22 @@ function acceptConsent() {
   }
 })();
 </script>
-<script src="material-catalog.js?v=1.6.8"></script>
-<script src="tool-gdelt.js?v=1.6.8"></script>
-<script src="tool-library.js?v=1.6.8"></script>
-<script src="tool-library-settings.js?v=1.6.8"></script>
-<script src="mcp-runtime.js?v=1.6.8"></script>
-<script src="mcp-library.js?v=1.6.8"></script>
-<script src="mcp-client.js?v=1.6.8"></script>
-<script src="mcp-settings.js?v=1.6.8"></script>
-<script src="model-picker.js?v=1.6.8"></script>
-<script src="chat-session.js?v=1.6.8"></script>
-<script src="app-navigation.js?v=1.6.8"></script>
-<script src="compact-select.js?v=1.6.8"></script>
-<script src="openai-agent-profiles.js?v=1.6.8"></script>
-<script src="openai-field-help.js?v=1.6.8"></script>
+<script src="material-catalog.js?v=1.7.0"></script>
+<script src="tool-gdelt.js?v=1.7.0"></script>
+<script src="tool-library.js?v=1.7.0"></script>
+<script src="tool-library-settings.js?v=1.7.0"></script>
+<script src="mcp-runtime.js?v=1.7.0"></script>
+<script src="mcp-library.js?v=1.7.0"></script>
+<script src="mcp-client.js?v=1.7.0"></script>
+<script src="mcp-settings.js?v=1.7.0"></script>
+<script src="model-picker.js?v=1.7.0"></script>
+<script src="chat-session.js?v=1.7.0"></script>
+<script src="app-navigation.js?v=1.7.0"></script>
+<script src="compact-select.js?v=1.7.0"></script>
+<script src="inventory-table.js?v=1.7.0"></script>
+<script src="provider-panel.js?v=1.7.0"></script>
+<script src="openai-agent-profiles.js?v=1.7.0"></script>
+<script src="openai-field-help.js?v=1.7.0"></script>
+<script src="openai-provider-manager.js?v=1.7.0"></script>
 </body>
 </html>

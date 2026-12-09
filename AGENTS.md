@@ -17,6 +17,10 @@ There is no package manifest or automated browser test suite in this repository.
 
 On a fresh site load, the consent overlay is expected. Accept the agreement yourself before testing the page; never wait for the user to click the consent button. Then verify mouse, keyboard, and touch-oriented interactions as relevant. Preserve consent behavior and its localStorage state unless the requested task explicitly changes it.
 
+## NeuralDeep limits API
+
+- Use the selected provider's credentials for the read-only limits request. Example `GET https://api.neuraldeep.ru/v1/limits` with `Authorization: Bearer $NEURALDEEP_API_KEY`. See the [NeuralDeep limits API reference](https://neuraldeep.ru/docs/limits-api). The UI links to the NeuralDeep account overview and billing pages.
+
 ## Proxy health contract
 
 Validate `/health` against service `universal-http-proxy` and status `ok`. After an actual relay response, recheck health when the shared proxy indicator is not connected; keep upstream API status separate from proxy availability.
@@ -35,8 +39,13 @@ Match the existing inline HTML/CSS/JavaScript style in `ui/index.html`: two-spac
 
 ## Connection layout
 
+- Match the OpenAI API settings window's outer inset to the RAG window at desktop and mobile widths. Keep the embeddings documentation link in RAG, where the embedding provider appears above the Qdrant provider. Preserve the existing RAG connection grids.
+- Use the shared panel header from RAG for «OpenAI API · Управление провайдерами». Label the inventory «Провайдеры» and separate its compact table from the 2×2 editor with a horizontal rule. Store each provider's API key separately. Show a masked key in the provider table, such as `sk-****HICw`, and put a copy button beside it to copy the full key on demand. Keep API key fields masked and omit reveal controls. Put the limits disclosure inside the same provider panel below the editor. Show structured quota values, place an independent per-provider `use Proxy` for limits beside «Обновить», and place the shared `view logs` trigger to the right of the refresh controls. Keep the full masked request and response, including pending and failed requests, in the in-memory popup. Give agent settings a separate heading.
+
 - Restore the active Qdrant profile, REST URL, API key, proxy flag, and collection across browser tabs. A request that leaves profile fields unchanged must not overwrite previously saved profile settings.
 
+- Resolve OpenAI API provider references by stable ASCII profile ID. Expose connection data to application code as `url` and `api_key` for that ID, and keep the API key masked in diagnostics. Edit the display name in the provider form. In RAG show the selected provider URL read-only, keep its key out of the visible form, and open the shared provider editor with the gear.
+- Show compact remaining/total figures for the chat session and requests per minute in the provider limits header. Put thin remaining-quota bars beneath the figures with a softly red consumed segment on the right. Keep refresh and `view logs` in the limits heading and display the exact request URL beside the independent limits proxy toggle. «Подключиться» checks the model endpoint and refreshes limits while leaving the model picker closed.
 - OpenAI API provider pickers in RAG and Chat use the same saved profiles. Do not add a separate Custom option. Reserve space for conditional notices and statuses, including «Этот профиль используется в Chat.», so showing or hiding them never moves nearby controls.
 
 - In RAG model settings, place `only Embeddings` directly below the `Список моделей (N)` caption in the left column. Keep the scrollable model field in the right column. Loading must preserve the controls' positions and the model field's dimensions. If a layout instruction is ambiguous, ask which element and position the user means before changing it.
@@ -44,6 +53,16 @@ Match the existing inline HTML/CSS/JavaScript style in `ui/index.html`: two-spac
 - Connection settings use a strict 2×2 grid on wide screens: provider/profile and URL in the first row, API key and connection/resource controls in the second. Align the top and bottom edges of corresponding inputs and buttons across columns. Help icons and log links are centered on the control row. Status text sits below the controls and must not shift their alignment. At narrow widths, stack the cells in their existing order. Verify alignment with browser element coordinates as well as screenshots after changing these panels.
 
 ## Shared UI consistency
+
+- In «Управление ИИ-агентами», reuse the provider inventory row component before the selected agent's form. Prioritize URL and model in the agent table and abbreviate a provider name that does not fit using its first eight and last six characters. Show the provider URL in muted text in the form. Keep provider connections and agent request parameters in separate stored records. Use the agent's provider reference and model in model loading, chat requests, and tool continuations. Keep the provider inventory selection independent of the selected agent. Supply one protected built-in agent and protect built-in providers from deletion. Use the shared Default / Custom switch for built-in names and each agent's provider and model. Keep disabled action buttons visually quiet on hover. Use the shared InventoryTable component for removal in provider, agent, and comparable tables. Center its confirmation dialog in the viewport. Confirm provider and agent removal with the Delete button alone. After confirmation, strike through the row and replace its action icons with Undo, a numeric five-second countdown, and a shrinking progress bar inside the same cell. Use a soft red tint for the pending row and its countdown bar. Give Undo a restrained green highlight. Keep a separate timer for each row and retain the saved records and credentials until its timer expires.
+
+- Text within a block must use a font size at or below that block's heading. Use smaller typography for nested labels such as «Опции тарифа». Separate adjacent blocks with the shared section divider and consistent space on both sides. Use a distinct heading above each detail grid and shared row and column gaps between fields. Mark the detail section opened from an inventory table with a clearly visible separator. The selected OpenAI API provider editor starts with its fields after the horizontal divider. Put the OpenAI API description link after «Провайдеры» and align «+ Добавить» to the right of that header row. Use the same section divider before provider limits.
+- Place provider copy and delete icons in every provider row's actions column. Distinguish disabled actions visually. Use the same collapsible header and gear as RAG, and show each provider's connection indicator in its table row. The OpenAI API heading uses the same status dot as RAG, green when at least one current provider is verified and grey otherwise. Keep their labels, keyboard behavior and existing protections. Put the «+ Добавить» action beside the inventory heading.
+
+- Reuse the inventory table row spacing, current-row highlight, selectable names, and row selection behavior for comparable lists such as OpenAI API providers and RAG collections. Keep the selected item's details in the existing form or panel and reuse the compact profile selector for providers and agents. Preserve text selection and independent row actions. Use the same spacing for the shared 2×2 connection grids and stack the cells in order on narrow panels.
+- Show tariff options at the top of the provider limits results as an always-visible block.
+
+- Give headings of equivalent panels and blocks the same typography, spacing, and frame across the site. Reuse shared heading classes and components, including the primary title and muted subtitle pattern used by RAG and OpenAI API, before adding styles for a new panel.
 
 - Keep UI text selectable throughout the application, including tab captions. Selecting text within a tab must not activate it.
 - Keep layout stable when transient labels, statuses, progress, notices, or validation messages appear, change, or clear. Use space reserved in all states or an out-of-flow surface. Never insert a status row that moves nearby controls. Verify element coordinates during pending, success, and failure states.
@@ -72,6 +91,9 @@ Match the existing inline HTML/CSS/JavaScript style in `ui/index.html`: two-spac
 - Preserve the site's established styles for parameter/value pairs, JSON viewers, panels, tabs, dropdowns, buttons, and help popovers. Reuse existing components, CSS classes, typography, colors, spacing, and interaction patterns before adding a new style. Present the same kind of element consistently across pages; avoid page-specific visual variants without a functional reason.
 - Show RAG document creation errors next to «Создать документ» in a reserved, wrap-capable status area. Keep collection refresh feedback next to the cluster tabs and show the collection total in the «Коллекции (N)» tab.
 - Display metadata (IDs, status, model, counts, timing and similar parameters) as the standard labelled parameter/value pairs. Keep artifact hierarchy explicit: collection operations belong inside their collection, and sibling operations use the same tab style. A document-list tab starts with the list; creation/import actions belong in their own clearly named place.
+
+- Use one continuous progress-bar animation for removal with Undo, including inventory rows, single-message deletion, chat clearing, and resetting custom parameters. Drive each bar from its own Undo deadline so rerendering preserves elapsed progress.
+- After clearing Chat, offer Undo with a ten-second countdown in the shared popup style. Keep the cleared transcript in memory during that window and restore it ahead of any new messages, including its original Debug views and message controls.
 
 ## URL request visibility
 

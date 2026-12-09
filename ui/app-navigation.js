@@ -11,7 +11,7 @@
   document.querySelector('body > header').after(workspace);
   const definitions = {
     rag: ['RAG · базы знаний', 'RAG · knowledge bases', 'rag.html'],
-    chat: ['Чат', 'Chat'], settings: ['Настройки OpenAI API', 'OpenAI API settings'],
+    chat: ['Чат', 'Chat'], settings: ['Настройки API', 'API settings'],
     labs: ['Лабы', 'Labs', 'labs.html'], tools: ['Библиотека Tools', 'Tool library', 'tools.html'], mcp: ['Библиотека MCP', 'MCP library', 'mcp.html'], help: ['Помощь', 'Help', 'documentation.html'], docs: ['Доки', 'Docs', 'docs.html'], documentation: ['Документация', 'Documentation', 'documentation.html']
   };
   const navigationLinks = [...document.querySelectorAll('header > .app-nav-link')];
@@ -91,7 +91,7 @@
   const scrollPositions = new Map();
   const frameScrollPositions = new Map();
   const text = (ru, en) => lang === 'ru' ? ru : en;
-  const label = id => id === 'settings' && transportMode !== 'openai' ? text('Настройки API', 'API settings') : text(...definitions[id]);
+  const label = id => id === 'settings' && transportMode === 'openai' ? t('openaiSettingsTitle') : text(...definitions[id]);
   const button = (caption, action) => {
     const el = document.createElement('button');
     el.type = 'button'; el.textContent = caption; el.onclick = action;
@@ -362,6 +362,7 @@
         document.getElementById('openai-profile-select').value = options.profile;
         loadOpenAIProfile(options.profile);
       }
+      if (mode === 'openai' && options.profile) window.OpenAIProviderManager?.open();
       if (options.sourceWindow) api.openBeside('settings', options.sourceWindow);
       else if (options.beside && panels[options.beside]?.frame) {
         if (!slots.includes(options.beside)) open(options.beside);

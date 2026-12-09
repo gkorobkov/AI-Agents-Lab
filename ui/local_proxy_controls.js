@@ -51,9 +51,7 @@
   }
 
   globalThis.addEventListener('local-proxy-response', () => {
-    if (status.status === 'connected') return;
-    status = {status:'connected', url:transport.getUrl()};
-    refresh();
+    if (status.status !== 'connected' && !pending) check();
   });
 
   function addressChanged() {
@@ -102,6 +100,11 @@
   function mount(input, {onChange} = {}) {
     const field = input.closest('label');
     const wrapper = document.createElement('div'); wrapper.className = 'proxy-field';
+    field.before(wrapper); wrapper.append(field);
+    return addControl(wrapper, {onChange});
+  }
+
+  function addControl(container, {onChange, anchor = container} = {}) {
     const host = document.createElement('span'); host.className = 'proxy-option';
     const toggleLabel = document.createElement('label');
     const toggle = document.createElement('input'); toggle.type = 'checkbox';
@@ -110,8 +113,8 @@
     toggleLabel.append(toggle, name);
     const help = document.createElement('button'); help.type = 'button'; help.className = 'api-help proxy-help'; help.textContent = '?';
     host.append(toggleLabel, dot, help);
-    field.before(wrapper); wrapper.append(field, host);
-    FieldHelp.attach(help, renderPopup, wrapper);
+    container.append(host);
+    FieldHelp.attach(help, renderPopup, anchor);
     const control = {
       input:toggle,
       refresh() {
@@ -124,7 +127,7 @@
       },
       set(on) {
         toggle.checked = on === true;
-        control.refresh();
+        refresh();
         if (toggle.checked && status.status === 'idle') check();
       },
       read:() => toggle.checked
@@ -145,5 +148,5 @@
     if (event.key === 'n8n_lang') refresh();
   });
   transport.ready().then(refresh).catch(() => {});
-  window.ProxyControls = {mount, refresh};
+  window.ProxyControls = {mount, addControl, refresh};
 })();

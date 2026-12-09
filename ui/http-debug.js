@@ -14,7 +14,12 @@
   const text=value=>typeof value==='string'?value:JSON.stringify(value,null,2);
   function section({kind,request={},response={},data,language=()=> 'ru',showChatSessionId=false}){
     const ru=language()==='ru',root=el('details',null,'http-debug-section');root.dataset.section=kind;root.open=true;
-    const heading=el('summary',null,'http-debug-heading'),caption=el('span',kind==='request'?'Request':'Response','http-debug-caption'),copy=el('button','⧉','http-debug-copy');
+    const heading=el('summary',null,'http-debug-heading'),caption=el('span',null,'http-debug-caption'),copy=el('button','⧉','http-debug-copy');
+    if(kind==='request'){
+      const url=clean(request.endpoint||request.url)||'—';
+      const address=el('strong',url,'http-debug-url');address.title=url;
+      caption.append(el('strong',request.method?.toUpperCase()||'—'),address);
+    } else caption.textContent='Response';
     copy.type='button';copy.title=ru?'Копировать':'Copy';copy.setAttribute('aria-label',copy.title+' '+(kind==='request'?(ru?'запрос':'request'):'Response'));
     heading.append(caption,copy);root.append(heading);
     const pair=(host,key,value)=>{if(value==null||value==='')return;const row=el('div',null,'debug-summary-field');row.append(el('span',key+': ','debug-field-name'),el('span',String(value),'debug-field-value'));host.append(row);};
@@ -89,5 +94,60 @@
     else root.addEventListener('toggle',()=>{if(root.open)mountDetails();});
     return root;
   }
-  window.HttpDebug={record,clean};
+  function attachLog(trigger,{anchor,entries,language=()=> 'ru',initialFilter=()=>''}){
+    let host,list,filter;
+    const open=()=>Boolean(host?.isConnected && trigger.getAttribute('aria-expanded')==='true');
+    const expanded=new Set();
+    const tr=(ru,en)=>language()==='ru'?ru:en;
+    function refresh(){
+      if(!open()) return;
+      const scoped=entries(),query=filter.value.trim().toLowerCase();
+      const visible=scoped.filter(entry=>String(clean(entry.request.url||entry.request.endpoint)||'').toLowerCase().includes(query));
+      for(const entry of expanded) if(!scoped.includes(entry)) expanded.delete(entry);
+      list.replaceChildren(...visible.map(entry=>{
+        const row=record(entry,language,{open:expanded.has(entry)});
+        row.addEventListener('toggle',()=>{
+          if(!row.isConnected) return;
+          if(row.open)expanded.add(entry);else expanded.delete(entry);
+        });
+        return row;
+      }));
+      if(!visible.length) list.append(el('p',scoped.length
+        ?tr('Запросы с таким URL не найдены.','No requests match this URL.')
+        :tr('Запросов пока нет.','No requests yet.'),'hint'));
+    }
+    function reset(){
+      expanded.clear();
+      if(open()) {filter.value='';refresh();}
+    }
+    function button(text,label,className,action){
+      const control=el('button',text,className);control.type='button';
+      control.title=label;control.setAttribute('aria-label',label);control.onclick=action;
+      return control;
+    }
+    trigger.classList.add('http-debug-log-link');
+    trigger.setAttribute('aria-label',tr('Журнал запросов','Request log'));
+    FieldHelp.attach(trigger,()=>{
+      expanded.clear();
+      host=el('div',null,'http-debug-log');
+      const heading=el('div',null,'http-debug-log-heading');
+      const label=el('label','View logs','http-debug-filter help-parameter-path');
+      filter=el('input');filter.type='search';filter.placeholder=tr('Фильтр по URL','Filter by URL');
+      filter.setAttribute('aria-label',filter.placeholder);filter.value=initialFilter();
+      filter.addEventListener('input',refresh);
+      label.append(filter);
+      const clear=button(tr('Сбросить','Clear'),tr('Очистить фильтр URL','Clear URL filter'),'http-debug-log-clear',()=>{
+        filter.value='';refresh();filter.focus();
+      });
+      const close=button('×',tr('Закрыть журнал','Close log'),'http-debug-log-close',()=>{
+        FieldHelp.hide();trigger.focus({preventScroll:true});
+      });
+      list=el('div',null,'http-debug-log-list');
+      heading.append(label,clear,close);host.append(heading,list);
+      queueMicrotask(refresh);
+      return host;
+    },anchor,{openOnHover:false,persistOnScroll:true});
+    return {refresh,reset,open};
+  }
+  window.HttpDebug={record,clean,attachLog};
 })();

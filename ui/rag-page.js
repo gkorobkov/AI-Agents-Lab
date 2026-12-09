@@ -50,20 +50,20 @@
   }
   function embeddingKey() {
     if (!providerSelect.value) return embeddingKeyField.value.trim();
-    return parent.OpenAIProviderProfiles.key();
+    return parent.OpenAIProviderProfiles.get(providerSelect.value)?.api_key ?? '';
   }
   function syncEmbeddingKeyDisplay() {
     embeddingKeyField.placeholder = providerSelect.value && embeddingKey() ? '••••••••' : '';
   }
   function updateEmbeddingProvider() {
     const selected = providerSelect.selectedOptions[0];
-    const url = selected.value ? selected.dataset.baseUrl : customEmbeddingUrl;
+    const profile = parent.OpenAIProviderProfiles.get(selected.value);
+    const url = profile?.url ?? customEmbeddingUrl;
     const managed = Boolean(selected.value);
     const changed = embeddingUrl.value !== url || activeProfile !== selected.value;
     activeProfile=selected.value;
     if (managed) {
-      embeddingKeyField.value = embeddingKey();
-      embeddingProxy.set(selected.dataset.useProxy === 'true');
+      embeddingProxy.set(profile?.useProxy);
     }
     syncEmbeddingKeyDisplay();
     if (changed) {
@@ -73,24 +73,14 @@
   }
   function refreshEmbeddingProviders(selected) {
     const profiles = parent.allOpenAIProfiles();
-    providerSelect.replaceChildren(...profiles.map(profile => {
-      const option = new Option(profile.name, profile.id);
-      option.dataset.baseUrl = profile.baseUrl;
-      option.dataset.useProxy = String(!!profile.useProxy);
-      return option;
-    }));
+    providerSelect.replaceChildren(...profiles.map(profile => new Option(profile.name, profile.id)));
     const fallback = parent.OpenAIProviderProfiles.active();
     providerSelect.value = [selected, fallback].find(id => profiles.some(profile => profile.id === id)) ?? profiles[0]?.id ?? '';
     updateEmbeddingProvider();
   }
   providerSelect.addEventListener('change', () => { updateEmbeddingProvider(); persist(); });
   embeddingUrl.addEventListener('input', () => { if (!providerSelect.value) customEmbeddingUrl = embeddingUrl.value; });
-  embeddingUrl.addEventListener('change', () => {
-    if (providerSelect.value) parent.OpenAIProviderProfiles.change(providerSelect.value, 'update', {baseUrl:embeddingUrl.value.trim().replace(/\/+$/, '')});
-  });
-  embeddingKeyField.addEventListener('change', () => {
-    if (providerSelect.value) parent.OpenAIProviderProfiles.setKey(embeddingKeyField.value);
-  });
+  embeddingProxy.input.disabled = true;
   const embeddingSources = [providerSelect, embeddingUrl, embeddingKeyField, embeddingProxy.input];
   for (const source of embeddingSources) {
     source.addEventListener('input', () => embeddingConnectionStatus());
@@ -99,9 +89,7 @@
   window.addEventListener('ai-proxy:url-change', () => { if (embeddingProxy.read()) embeddingConnectionStatus(); });
   window.addEventListener('storage', event => {
     if (event.key === 'ai_openai_profiles') { refreshEmbeddingProviders(providerSelect.value); persist(); }
-    if (event.key === 'ai_openai_key' && providerSelect.value) {
-      embeddingKeyField.value = embeddingKey();
-      syncEmbeddingKeyDisplay();
+    if (providerSelect.value && event.key === parent.OpenAIProviderProfiles.keyStorageSlot(providerSelect.value)) {
       embeddingConnectionStatus();
     }
     if (event.key === LocalProxyTransport.storageKey && embeddingProxy.read()) embeddingConnectionStatus();
@@ -670,6 +658,7 @@
     try { scope = payloadScope(context()); } catch (_) {}
     if (scope === displayedPayloadScope) return;
     displayedPayloadScope = scope;
+    for (const toggle of Object.values(payloadToggles)) ParameterToggle.cancelUndo(toggle);
     const saved = payloadSettings.get(scope);
     const config = saved?.current || defaultPayload;
     payloadCustom = {};
@@ -706,11 +695,24 @@
       const choice=event.target.closest('button');
       if (!choice || choice.disabled) return;
       event.preventDefault();
-      if (choice.hasAttribute('data-remove-custom')) payloadCustom[name]=defaultPayload[name];
+      ParameterToggle.cancelUndo(toggle);
+      if (choice.hasAttribute('data-remove-custom')) {
+        const scope = displayedPayloadScope, value = input.value, custom = payloadCustom[name];
+        payloadCustom[name] = input.value = defaultPayload[name];
+        changePayloadSettings();
+        ParameterToggle.offerUndo(toggle,'ru',()=>{
+          if (displayedPayloadScope!==scope || payloadCustom[name]!==defaultPayload[name]) return;
+          payloadCustom[name] = custom;
+          input.value = value;
+          changePayloadSettings();
+        });
+        return;
+      }
       input.value=choice.dataset.mode==='custom' ? payloadCustom[name] : defaultPayload[name];
       changePayloadSettings();
     });
     input.addEventListener('input',()=>{
+      ParameterToggle.cancelUndo(toggle);
       payloadCustom[name]=input.value.trim();
       changePayloadSettings();
     });

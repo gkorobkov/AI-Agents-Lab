@@ -31,7 +31,7 @@
     } catch(error) { toast(ToolLibrary.redact(error.message)); return false; }
   };
   window.testLibraryTool = async (id, prompt, onRequest) => {
-    const tool = ToolLibrary.snapshot(id), config = {...clone(openAIConfig), apiKey:openAIApiKey};
+    const tool = ToolLibrary.snapshot(id), config = activeOpenAIRequestConfig();
     if (!config.baseUrl || !config.model || (!isServerOpenAIProfile(config) && !config.apiKey)) throw new Error(text('Заполните настройки LLM: адрес, LLM модель и ключ доступа.', 'Set the LLM endpoint, model and API key.'));
     const requestConfig = {...config, systemPrompt:'', toolsEnabled:true, tools:[tool], toolChoice:'function', forcedTool:tool.name, parallelToolCalls:false, n:1};
     const payload = buildOpenAIRequest(requestConfig, [], prompt);

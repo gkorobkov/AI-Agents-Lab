@@ -1,0 +1,54 @@
+.inventory-scroll { max-height:180px; max-width:100%; overflow:auto; border:1px solid var(--border); border-radius:4px; background:var(--bg); }
+.inventory-table { --inventory-tint:color-mix(in srgb,var(--cyan,var(--accent2)) 8%,transparent); width:100%; border-collapse:collapse; font:12px/1.5 Consolas,'Courier New',monospace; }
+.inventory-table :is(th,td) { padding:5px 8px; text-align:start; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
+.inventory-table th { color:var(--muted,var(--text-muted)); font-weight:400; }
+.inventory-table tr:last-child td { border-bottom:0; }
+.inventory-table .inventory-selectable { cursor:pointer; }
+.inventory-table .inventory-selectable:hover { background:var(--inventory-tint); }
+.inventory-table tr[aria-current="true"] { background:var(--inventory-tint); box-shadow:inset 3px 0 var(--cyan,var(--accent2)); }
+.inventory-table button.inventory-name { min-height:26px; padding:0; border:0; background:none; color:var(--cyan,var(--accent2)); text-align:start; font:inherit; font-weight:600; overflow-wrap:anywhere; }
+.inventory-table button.inventory-name:focus-visible { outline:1px solid currentColor; outline-offset:2px; }
+.inventory-actions-cell { position:sticky; inset-inline-end:0; z-index:1; width:1%; white-space:nowrap; background:var(--bg); box-shadow:inset 1px 0 var(--border); }
+.inventory-table tr:is(.inventory-selectable:hover,[aria-current="true"],.inventory-removal-pending) > td.inventory-actions-cell { background:linear-gradient(var(--inventory-tint),var(--inventory-tint)),var(--bg); }
+.inventory-actions:not([hidden]) { display:flex; gap:3px; }
+.inventory-actions button { display:grid; place-items:center; width:26px; min-height:26px; padding:0; border-color:transparent; background:transparent; }
+.inventory-actions button:hover:not(:disabled) { background:var(--inventory-tint); border-color:var(--border); }
+.inventory-actions button:disabled,
+.inventory-actions button:disabled:hover { color:color-mix(in srgb,var(--text-muted,var(--muted)) 52%,var(--bg)); opacity:1; border-color:transparent; background:transparent; box-shadow:none; cursor:default; }
+.inventory-actions button > svg { width:14px; height:14px; margin:0; }
+.inventory-confirm-dialog { position:fixed; inset:0; margin:auto; max-height:calc(100% - 24px); overflow:auto; width:min(26rem,calc(100% - 24px)); box-sizing:border-box; padding:12px; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:6px; user-select:text; }
+.inventory-confirm-dialog::backdrop { background:rgb(0 0 0 / 50%); }
+.inventory-confirm-dialog :is(h3,p) { margin:0 0 10px; overflow-wrap:anywhere; }
+.inventory-confirm-dialog h3 { font-size:14px; }
+.inventory-confirm-dialog p { font-size:13px; }
+.inventory-confirm-dialog label { display:grid; gap:4px; margin:0; font-size:12px; }
+.inventory-confirm-dialog input { width:100%; min-width:0; height:30px; padding:4px 8px; border:1px solid var(--border); border-radius:4px; color:var(--text); background:var(--bg); }
+.inventory-confirm-actions { display:flex; justify-content:flex-end; gap:6px; margin-top:10px; }
+.inventory-confirm-actions > button { display:inline-flex; align-items:center; gap:4px; min-height:30px; padding:4px 8px; border:1px solid var(--border); border-radius:4px; color:var(--text); background:var(--surface); cursor:pointer; }
+.inventory-confirm-actions > .inventory-confirm-danger { color:var(--error,var(--danger,#f17075)); }
+.inventory-confirm-danger:disabled { opacity:.45; cursor:default; }
+.inventory-confirm-danger > svg { width:14px; height:14px; }
+.inventory-table tr.inventory-removal-pending {
+  --inventory-tint:color-mix(in srgb,var(--error) 11%,transparent);
+  --inventory-removal-accent:color-mix(in srgb,var(--error) 66%,var(--text-muted,var(--muted)));
+  background:var(--inventory-tint);
+  box-shadow:inset 3px 0 var(--inventory-removal-accent);
+}
+.inventory-removal-pending > td:not(.inventory-actions-cell),
+.inventory-table .inventory-removal-pending button.inventory-name {
+  color:color-mix(in srgb,var(--text) 66%,var(--error));
+  text-decoration:line-through;
+}
+.inventory-removal-actions { --undo-progress-color:var(--inventory-removal-accent); align-items:center; justify-content:space-between; min-width:55px; min-height:26px; }
+.inventory-removal-actions button {
+  width:auto; min-height:22px; padding-inline:4px;
+  color:color-mix(in srgb,var(--accent) 50%,var(--text));
+  background:color-mix(in srgb,var(--accent) 10%,transparent);
+  border-color:color-mix(in srgb,var(--accent) 30%,var(--border));
+  font:inherit; font-weight:600;
+}
+.inventory-removal-actions button:hover:not(:disabled) {
+  background:color-mix(in srgb,var(--accent) 17%,transparent);
+  border-color:color-mix(in srgb,var(--accent) 48%,var(--border));
+}
+.inventory-removal-countdown { min-width:2ch; color:color-mix(in srgb,var(--text) 66%,var(--error)); text-align:center; font-variant-numeric:tabular-nums; }

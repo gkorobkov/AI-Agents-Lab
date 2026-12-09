@@ -74,7 +74,7 @@
     headers.set(targetHeader, target.href);
     try {
       const response = await fetch(endpoint(base, 'proxy'), { ...options, headers, credentials:'omit', redirect:'error' });
-      if (response.ok && proxyUrl === getUrl()) {
+      if (proxyUrl === getUrl()) {
         globalThis.dispatchEvent(new Event('local-proxy-response'));
       }
       return response;
@@ -102,7 +102,7 @@
       return {status:navigator.onLine === false ? 'offline' : 'unreachable', url};
     }
     const value = response.ok ? await response.json().catch(() => null) : null;
-    if (!['universal-http-proxy', 'ai-agents-local-proxy'].includes(value?.service) || value.status !== 'ok') return { status:'invalid', url };
+    if (value?.service !== 'universal-http-proxy' || value.status !== 'ok') return { status:'invalid', url };
     return { status:'connected', url, version:typeof value.version === 'string' ? value.version : '' };
   }
 
