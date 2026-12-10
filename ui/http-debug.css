@@ -25,13 +25,26 @@
 .http-debug-record + .http-debug-record { padding-top:8px; border-top:1px solid var(--border); }
 #api-field-tooltip:has(.http-debug-log) { width:min(760px,calc(100vw - 16px)); max-width:min(760px,calc(100vw - 16px)); white-space:normal; }
 .http-debug-log { min-width:0; }
-.http-debug-log .http-debug-filter { display:flex; flex-direction:row; align-items:center; gap:8px; margin:0 0 5px; white-space:nowrap; }
-.http-debug-filter input { min-width:0; width:100%; padding:2px 5px; height:26px; font:inherit; }
-.http-debug-filter input::-webkit-search-cancel-button {display:none;}
-.http-debug-log-heading {display:flex;align-items:flex-start;gap:6px;}
-.http-debug-log-heading > label {flex:1;min-width:0;}
-.http-debug-log-heading > .http-debug-log-close {flex:none;min-height:26px;min-width:26px;padding:0;font-size:15px;line-height:1;}
-.http-debug-log-heading > .http-debug-log-clear {flex:none;min-height:26px;padding:0 6px;}
+.http-debug-log-heading { display:flex; align-items:center; gap:5px; padding-block-end:6px; border-bottom:1px solid var(--border); }
+.http-debug-log .http-debug-filter { flex:1; min-width:0; display:flex; flex-direction:row; align-items:center; gap:8px; margin:0; white-space:nowrap; }
+.http-debug-log-caption { color:var(--accent2,var(--cyan)); font:11px/1.5 var(--font-mono,var(--mono)); }
+.http-debug-log .http-debug-filter input {
+  box-sizing:border-box; min-width:0; width:100%; height:26px; min-height:26px; padding:2px 7px;
+  border:1px solid var(--border); border-radius:4px; background:var(--bg); color:var(--text);
+  font:11px var(--font-mono,var(--mono));
+}
+.http-debug-filter input::placeholder { color:var(--text-muted,var(--muted)); }
+.http-debug-filter input::-webkit-search-cancel-button { display:none; }
+.http-debug-log-heading > button.cfg-btn {
+  display:grid; place-items:center; flex:0 0 26px; width:26px; height:26px; min-height:26px; padding:0;
+  border:1px solid var(--border); border-radius:4px; color:var(--text-muted,var(--muted)); background:transparent; cursor:pointer;
+}
+.http-debug-log-heading > button > svg { width:14px; height:14px; margin:0; }
+.http-debug-log-heading > button:not(:disabled):hover,
+.http-debug-log-heading > button:focus-visible,
+.http-debug-log .http-debug-filter input:focus-visible { color:var(--text); border-color:var(--accent2,var(--cyan)); }
+.http-debug-log-heading > button:not(:disabled):hover { background:var(--surface2,var(--bg)); }
+.http-debug-log-heading > button:disabled { opacity:.45; cursor:default; }
 .http-debug-log-list .http-debug-record { margin:0; padding:0; border:0; border-bottom:1px solid var(--border); }
 .http-debug-record > summary.http-debug-record-heading { display:flex; align-items:center; gap:6px; min-height:28px; margin:0; padding:2px 4px; border:0; background:transparent; list-style:none; white-space:nowrap; }
 .http-debug-record-heading::-webkit-details-marker { display:none; }

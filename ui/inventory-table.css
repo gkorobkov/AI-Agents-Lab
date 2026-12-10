@@ -1,12 +1,28 @@
 .inventory-scroll { max-height:180px; max-width:100%; overflow:auto; border:1px solid var(--border); border-radius:4px; background:var(--bg); }
-.inventory-table { --inventory-tint:color-mix(in srgb,var(--cyan,var(--accent2)) 8%,transparent); width:100%; border-collapse:collapse; font:12px/1.5 Consolas,'Courier New',monospace; }
+.inventory-table, .panel-selected-detail {
+  --inventory-selection-accent:color-mix(in srgb,var(--cyan,var(--accent2)) 86%,var(--text));
+  --inventory-marker:color-mix(in srgb,var(--inventory-selection-accent) 34%,var(--border));
+  --inventory-tint:color-mix(in srgb,var(--inventory-selection-accent) 8%,transparent);
+  --inventory-identity-font:Consolas,'Courier New',monospace;
+}
+.inventory-table { width:100%; border-collapse:collapse; font:12px/1.5 var(--inventory-identity-font); }
 .inventory-table :is(th,td) { padding:5px 8px; text-align:start; border-bottom:1px solid var(--border); overflow-wrap:anywhere; }
 .inventory-table th { color:var(--muted,var(--text-muted)); font-weight:400; }
 .inventory-table tr:last-child td { border-bottom:0; }
 .inventory-table .inventory-selectable { cursor:pointer; }
 .inventory-table .inventory-selectable:hover { background:var(--inventory-tint); }
-.inventory-table tr[aria-current="true"] { background:var(--inventory-tint); box-shadow:inset 3px 0 var(--cyan,var(--accent2)); }
+.inventory-table tr:is([aria-current="true"],.inventory-removal-pending), .panel-selected-detail {
+  box-shadow:inset 1px 0 var(--inventory-marker);
+}
+.inventory-table tr[aria-current="true"] { background:var(--inventory-tint); }
+.panel-selected-detail {
+  background:linear-gradient(var(--inventory-tint),var(--inventory-tint)),color-mix(in srgb,var(--bg) 42%,var(--surface));
+  padding-inline:10px; padding-block-end:10px; border-radius:4px;
+}
 .inventory-table button.inventory-name { min-height:26px; padding:0; border:0; background:none; color:var(--cyan,var(--accent2)); text-align:start; font:inherit; font-weight:600; overflow-wrap:anywhere; }
+.inventory-table tr[aria-current="true"] .inventory-name, .panel-selected-detail .inventory-selected-name {
+  color:var(--inventory-selection-accent); font-family:var(--inventory-identity-font); font-weight:600;
+}
 .inventory-table button.inventory-name:focus-visible { outline:1px solid currentColor; outline-offset:2px; }
 .inventory-actions-cell { position:sticky; inset-inline-end:0; z-index:1; width:1%; white-space:nowrap; background:var(--bg); box-shadow:inset 1px 0 var(--border); }
 .inventory-table tr:is(.inventory-selectable:hover,[aria-current="true"],.inventory-removal-pending) > td.inventory-actions-cell { background:linear-gradient(var(--inventory-tint),var(--inventory-tint)),var(--bg); }
@@ -31,8 +47,8 @@
 .inventory-table tr.inventory-removal-pending {
   --inventory-tint:color-mix(in srgb,var(--error) 11%,transparent);
   --inventory-removal-accent:color-mix(in srgb,var(--error) 66%,var(--text-muted,var(--muted)));
+  --inventory-marker:color-mix(in srgb,var(--inventory-removal-accent) 34%,var(--border));
   background:var(--inventory-tint);
-  box-shadow:inset 3px 0 var(--inventory-removal-accent);
 }
 .inventory-removal-pending > td:not(.inventory-actions-cell),
 .inventory-table .inventory-removal-pending button.inventory-name {

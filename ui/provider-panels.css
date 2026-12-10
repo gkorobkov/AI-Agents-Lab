@@ -54,7 +54,6 @@ html[data-theme="light"] .panel-heading-title > span { color:#53617d; }
 .inventory-connection-dot[data-ready=true] { background:var(--accent); }
 .provider-inventory-key { align-items:center; min-inline-size:calc(11ch + 29px); min-block-size:26px; white-space:nowrap; }
 .panel-section { margin-top:14px; padding-top:14px; border-top:1px solid color-mix(in srgb,var(--border) 72%,var(--text) 28%); }
-.panel-selected-detail { padding-inline-start:10px; border-inline-start:2px solid color-mix(in srgb,var(--cyan,var(--accent2)) 55%,var(--border)); }
 .panel-section-heading { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-bottom:10px; }
 .panel-section-heading > .connection-title { margin:0; }
 .panel-section-heading > a { flex:1 1 0; min-width:0; overflow-wrap:anywhere; }
@@ -128,7 +127,7 @@ html[data-theme="light"] .panel-heading-title > span { color:#53617d; }
 .agent-edit-status { height:30px; overflow:auto; overflow-wrap:anywhere; color:var(--text-muted); font:11px/15px var(--font-mono); }
 .agent-edit-status .tool-field-error { margin:0; }
 #openai-settings .agent-connection-fields .api-field > :is(.compact-select,.model-picker) { width:100%; margin-bottom:0; }
-#openai-settings .agent-panel > .client-behavior { padding-left:0; padding-right:0; }
+#openai-settings .agent-panel .panel-selected-detail > .client-behavior { padding-left:0; padding-right:0; }
 
 .connection-card-shell { container-type:inline-size; min-width:0; width:100%; grid-column:1/-1; }
 .connection-card-shell > .connection-panel { container-type:normal; }

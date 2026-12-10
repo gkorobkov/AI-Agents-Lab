@@ -252,6 +252,7 @@
     const profiles = allOpenAIProfiles();
     profiles.forEach(limitsProxyEnabled);
     updateNameToggle();
+    ModelPicker.refreshReference(document.getElementById('openai-model'));
     const data = profiles.map(profile => {
       const {id,name,baseUrl} = profile;
       return {

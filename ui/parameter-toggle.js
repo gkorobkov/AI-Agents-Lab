@@ -1,4 +1,6 @@
 (() => {
+  const undoNotices = new WeakMap();
+
   function create() {
     const group = document.createElement('span');
     group.className = 'parameter-toggle';
@@ -23,7 +25,7 @@
     el.style.setProperty('--undo-progress-offset', Math.min(0, deadline - performance.now() - duration) + 'ms');
   }
   function cancelUndo(group) {
-    group?.querySelector(':scope > .parameter-undo')?.remove();
+    undoNotices.get(group)?.();
   }
   function offerUndo(group, language, restore) {
     cancelUndo(group);
@@ -37,15 +39,27 @@
     undo.type = 'button';
     undo.textContent = 'Undo';
     if (language==='ru') undo.setAttribute('aria-label','Отменить удаление');
-    note.append(undo);
+    const countdown = document.createElement('span');
+    countdown.setAttribute('aria-hidden','true');
+    const tick = ()=>{ countdown.textContent = Math.max(1,Math.ceil((deadline-performance.now())/1000)); };
+    tick();
+    note.append(countdown,undo);
     setUndoProgress(note,duration,deadline);
-    group.append(note);
-    const timer = setTimeout(()=>note.remove(),duration);
+    group.parentElement.classList.add('parameter-undo-anchor');
+    group.after(note);
+    const timer = setTimeout(close,duration);
+    const interval = setInterval(tick,1000);
+    function close() {
+      clearTimeout(timer);
+      clearInterval(interval);
+      undoNotices.delete(group);
+      note.remove();
+    }
+    undoNotices.set(group,close);
     undo.onclick = event=>{
       event.preventDefault();
       event.stopPropagation();
-      note.remove();
-      clearTimeout(timer);
+      close();
       if (performance.now()<deadline) restore();
     };
   }

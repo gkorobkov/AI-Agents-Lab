@@ -146,6 +146,8 @@
       const frame = document.createElement('iframe'); frame.title = label(id);
       frame.addEventListener('load', () => {
         syncTheme(); window.appMetrika?.bindClicks(frame.contentDocument, id);
+        const frameDocument = frame.contentDocument;
+        frameDocument?.addEventListener('pointerdown',()=>sendOutsidePointer(frameDocument),true);
         frame.contentWindow.addEventListener('scroll', () => {
           if (!panel.hidden && frame.clientHeight) frameScrollPositions.set(frame, [frame.contentWindow.scrollX, frame.contentWindow.scrollY]);
         }, { passive: true });
@@ -186,6 +188,15 @@
   separator.setAttribute('role', 'separator');
   separator.setAttribute('aria-valuemin', '25'); separator.setAttribute('aria-valuemax', '75');
   workspace.append(separator);
+  function sendOutsidePointer(source) {
+    if (source !== document) document.dispatchEvent(new Event('app:outside-pointerdown'));
+    for (const {frame} of Object.values(panels)) {
+      const target = frame?.contentDocument;
+      if (target && target !== source) target.dispatchEvent(new Event('app:outside-pointerdown'));
+    }
+  }
+  document.addEventListener('pointerdown',()=>sendOutsidePointer(document),true);
+
   function syncTheme() {
     Object.values(panels).forEach(({ frame }) => {
       if (frame?.contentDocument) frame.contentDocument.documentElement.dataset.theme = document.documentElement.dataset.theme;

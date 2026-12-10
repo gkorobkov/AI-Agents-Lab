@@ -206,7 +206,7 @@
   const attachEmbeddingPicker=input=>ModelPicker.attach(input, {language:()=> 'ru',getIds:async()=>{
     if (modelState!=='ready') await api.loadModels(current);
     if (modelState==='error') throw new Error($('embedding-status').textContent);
-    return availableModels.filter(model=>model.type==='embedding'||!model.type).map(model=>model.id);
+    return availableModels.filter(model=>model.type==='embedding'||!model.type);
   }});
   let availableModels=[],modelState='',selectedModel=null;
   function renderModelDetails() {
@@ -309,7 +309,7 @@
   rateSection.setAttribute('aria-label','Лимиты векторизации');
   rateSection.append(rateBox);settingsGroup.after(rateSection);
   const tabs=el('nav',undefined,'rag-console-tabs');tabs.setAttribute('aria-label','Разделы кластера');$('workbench').before(tabs);
-  const inventory=el('section'),aliases=el('section'),collection=el('div');inventory.id='rag-inventory';aliases.id='rag-aliases-panel';collection.id='rag-collection-panel';collection.classList.add('panel-section','panel-selected-detail');$('workbench').append(inventory,aliases,collection);
+  const inventory=el('section'),aliases=el('section'),collection=el('div');inventory.id='rag-inventory';aliases.id='rag-aliases-panel';collection.id='rag-collection-panel';collection.classList.add('panel-section');$('workbench').append(inventory,aliases,collection);
   const count=el('span','Коллекции (...)'),filter=el('input');
   filter.placeholder='Найти коллекцию';filter.setAttribute('aria-label','Поиск коллекции');filter.oninput=renderInventory;
   const filterTrigger=el('button',undefined,'rag-collection-filter-trigger');
@@ -356,9 +356,9 @@
     }
     inventoryHeadRow.append(cell);
   }
-  const crumb=el('header',undefined,'rag-collection-head'),title=el('h2'),stats=el('div',undefined,'rag-stat-strip'),collectionBody=el('div',undefined,'rag-collection-body');crumb.append(title,stats);collection.append(crumb,collectionBody);
+  const crumb=el('header',undefined,'rag-collection-head'),collectionHeading=el('h2'),title=el('span',undefined,'inventory-selected-name'),stats=el('div',undefined,'rag-stat-strip'),collectionBody=el('div',undefined,'rag-collection-body');collectionHeading.append(title);crumb.append(collectionHeading,stats);collection.append(crumb,collectionBody);
   const collectionHint=el('span','Выберите коллекцию. Нажмите кнопку обновления рядом с вкладкой «Коллекции».','hint');
-  title.after(collectionHint);
+  collectionHeading.after(collectionHint);
   const tabLayout=el('div',undefined,'rag-collection-layout'), tabBar=el('div',undefined,'rag-collection-tab-bar'), tabContent=el('div',undefined,'rag-collection-tab-content');
   const ctabs=el('nav',undefined,'rag-console-tabs');ctabs.setAttribute('aria-label','Разделы коллекции');
   const layoutToggle=iconButton('Вертикальные вкладки','<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>',()=>setTabLayout(ctabs.getAttribute('aria-orientation')!=='vertical'));
@@ -851,7 +851,7 @@
   document.addEventListener('toggle',sizeRecordPanels,true);
   function act(message,fn){if(!connected)return api.status('Сначала подключитесь к кластеру.',true);return api.run(message,async()=>{cancelled=false;await fn();api.status(cancelled?'Действие отменено.':'');});}
   const binary=(ctx,suffix,method='GET',body)=>api.qdrant(ctx,suffix,method,body,api.signal||AbortSignal.timeout(parent.ragDefaults.timeoutMs),undefined,true);
-  function setView(v){if(v!=='collection')snapshotController?.abort();view=v;inventory.hidden=!['collections','collection'].includes(v);aliases.hidden=v!=='aliases';createPanel.hidden=v!=='create';collection.hidden=!['collections','collection'].includes(v);collectionBody.hidden=!current;collectionHint.hidden=!!current;document.dispatchEvent(new Event('rag:collection-selected'));title.textContent=current||'Коллекция';renderInventory();[...tabs.querySelectorAll('[data-view]')].forEach(b=>b.setAttribute('aria-selected',String(b.dataset.view===(v==='collection'?'collections':v))));remember();}
+  function setView(v){if(v!=='collection')snapshotController?.abort();view=v;inventory.hidden=!['collections','collection'].includes(v);aliases.hidden=v!=='aliases';createPanel.hidden=v!=='create';collection.hidden=!['collections','collection'].includes(v);collectionBody.hidden=!current;collectionHint.hidden=!!current;collection.classList.toggle('panel-selected-detail',Boolean(current));document.dispatchEvent(new Event('rag:collection-selected'));title.textContent=current||'Коллекция';renderInventory();[...tabs.querySelectorAll('[data-view]')].forEach(b=>b.setAttribute('aria-selected',String(b.dataset.view===(v==='collection'?'collections':v))));remember();}
   function setTab(id){
     if(id==='import'){id='add';addModes.select('file');}
     if(id==='raw'){id='edit';lookupModes.select('json');}

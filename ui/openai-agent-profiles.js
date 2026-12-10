@@ -13,7 +13,7 @@
     agents = legacyOpenAIProfiles.filter(profile=>allOpenAIProfiles().some(item=>item.id===profile.id))
       .filter(profile=>Object.keys(fields).some(key=>profile[key]!==undefined))
       .map(profile=>({id:'agent_'+profile.id,name:profile.name,providerId:profile.id,
-        model:profile.model,config:pick(normalizeOpenAIConfig(profile))}));
+        model:profile.model ?? profile.catalogModel,config:pick(normalizeOpenAIConfig(profile))}));
   }
   if (!agents.some(agent=>agent.id===builtIn.id)) {
     agents.unshift({...copy(builtIn),config:pick(normalizeOpenAIConfig(builtIn.config))});
@@ -41,7 +41,8 @@
   for (const agent of agents) {
     // Older agents shared the active provider and its model.
     agent.providerId ??= defaultProvider;
-    agent.model ??= providerProfile(agent.providerId)?.catalogModel || openAIConfig.model;
+    const legacyProvider = legacyOpenAIProfiles.find(profile=>profile.id===agent.providerId);
+    agent.model ??= legacyProvider?.model ?? legacyProvider?.catalogModel ?? (agent.providerId===builtIn.providerId ? builtIn.model : '');
     agent.config = pick({...normalizeOpenAIConfig(providerProfile(agent.providerId)), ...agent.config});
     const defaults = agent.id===builtIn.id ? builtIn : agent.defaults ?? agent;
     agent.defaults = {name:defaults.name,providerId:defaults.providerId,model:defaults.model};
@@ -83,6 +84,7 @@
     }
     renderInventory();
     for (const update of updates) update();
+    ModelPicker.refreshReference($('openai-model'));
   }
   function capture() {
     const agent = activeAgent();
@@ -178,11 +180,10 @@
   function createAgent(source) {
     capture();
     const providerId = source?.providerId ?? activeAgent().providerId;
-    const profile = providerProfile(providerId);
     const agent = {
       id:'agent_'+crypto.randomUUID(),
       name:uniqueName(source ? source.name+tr(' Копия',' Copy') : CFG_OPENAI_AGENT_NAME),
-      providerId,model:source ? source.model : profile?.catalogModel ?? '',
+      providerId,model:source ? source.model : providerId===builtIn.providerId ? builtIn.model : '',
       config:source ? copy(source.config) : pick(normalizeOpenAIConfig(CFG_OPENAI_PROVIDERS[0]))
     };
     agent.defaults = {name:agent.name,providerId:agent.providerId,model:agent.model};
@@ -290,7 +291,7 @@
     },
     onRequest:entry=>window.OpenAIProviderManager?.beginLog(entry)
   });
-  window.OpenAIAgents = {requestConfig,syncProviders,get active(){return active;},get activeProvider(){return activeAgent().providerId;},get activeName(){return activeAgent().name;},get profiles(){return copy(agents);}};
+  window.OpenAIAgents = {requestConfig,syncProviders,get active(){return active;},get activeProvider(){return activeAgent().providerId;},get activeModel(){return activeAgent().model;},get activeName(){return activeAgent().name;},get profiles(){return copy(agents);}};
   apply();
   store();
   localStorage.removeItem('ai_openai_config');

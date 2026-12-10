@@ -95,7 +95,13 @@ Match the existing inline HTML/CSS/JavaScript style in `ui/index.html`: two-spac
 - Use one continuous progress-bar animation for removal with Undo, including inventory rows, single-message deletion, chat clearing, and resetting custom parameters. Drive each bar from its own Undo deadline so rerendering preserves elapsed progress.
 - After clearing Chat, offer Undo with a ten-second countdown in the shared popup style. Keep the cleared transcript in memory during that window and restore it ahead of any new messages, including its original Debug views and message controls.
 
+- Use the shared three-second Undo with a countdown and progress bar for removing any saved Custom value. Restore the prior display mode and saved value for the same provider, agent, or RAG collection.
+- Use a shared accent and name typography to connect a selected inventory row to its detail panel. Give both the same thin, muted left marker and use closely related background shades. Apply the same visual connection wherever a selected item is repeated, including the model dropdown and its metadata heading.
+- Treat the provider model picker as a browse-and-filter catalog and keep model selection in agent settings. When the edited provider matches the active agent’s provider, show that agent’s model in the closed catalog after reload. Render supported model capabilities as aligned icons in model dropdowns and reuse the header SVGs for chat, tools, and embeddings (RAG). Show unknown capabilities separately and expose the full masked metadata in a JsonViewer popup. Allow two seconds to move the pointer from the model row into the popup. Pin it only through the info control or its keyboard shortcut and dismiss pinned popups on an outside click, including across workspace panels.
+
 ## URL request visibility
+
+- Style the shared view logs filter with the site input and compact clear-filter and close icon buttons. Give both buttons accessible labels and retain the same look in all log hosts.
 
 - Open RAG logs as compact collapsed rows ordered by action label, HTTP method, URL, HTTP status, response duration, and request timestamp within each row. Limit the action label to eight characters and expose the full action and request purpose in its tooltip. Preserve the actual HTTP status when validation fails in the application, and show the validation issue separately. Render standard HttpDebug request and response sections only in expanded rows. Filter by any URL substring and show all requests when the filter is empty. Document logs include automatic loads, refresh, and pagination.
 

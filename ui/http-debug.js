@@ -95,12 +95,13 @@
     return root;
   }
   function attachLog(trigger,{anchor,entries,language=()=> 'ru',initialFilter=()=>''}){
-    let host,list,filter;
+    let host,list,filter,clear;
     const open=()=>Boolean(host?.isConnected && trigger.getAttribute('aria-expanded')==='true');
     const expanded=new Set();
     const tr=(ru,en)=>language()==='ru'?ru:en;
     function refresh(){
       if(!open()) return;
+      clear.disabled = !filter.value;
       const scoped=entries(),query=filter.value.trim().toLowerCase();
       const visible=scoped.filter(entry=>String(clean(entry.request.url||entry.request.endpoint)||'').toLowerCase().includes(query));
       for(const entry of expanded) if(!scoped.includes(entry)) expanded.delete(entry);
@@ -120,8 +121,9 @@
       expanded.clear();
       if(open()) {filter.value='';refresh();}
     }
-    function button(text,label,className,action){
-      const control=el('button',text,className);control.type='button';
+    function button(label,className,icon,action){
+      const control=el('button',null,'cfg-btn '+className);control.type='button';
+      control.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icon+'</svg>';
       control.title=label;control.setAttribute('aria-label',label);control.onclick=action;
       return control;
     }
@@ -131,15 +133,16 @@
       expanded.clear();
       host=el('div',null,'http-debug-log');
       const heading=el('div',null,'http-debug-log-heading');
-      const label=el('label','View logs','http-debug-filter help-parameter-path');
-      filter=el('input');filter.type='search';filter.placeholder=tr('Фильтр по URL','Filter by URL');
+      const label=el('label',null,'http-debug-filter');
+      label.append(el('span','View logs','http-debug-log-caption'));
+      filter=el('input',null,'api-input');filter.type='search';filter.placeholder=tr('Фильтр по URL','Filter by URL');
       filter.setAttribute('aria-label',filter.placeholder);filter.value=initialFilter();
       filter.addEventListener('input',refresh);
       label.append(filter);
-      const clear=button(tr('Сбросить','Clear'),tr('Очистить фильтр URL','Clear URL filter'),'http-debug-log-clear',()=>{
+      clear=button(tr('Очистить фильтр URL','Clear URL filter'),'http-debug-log-clear','<circle cx="12" cy="12" r="8"/><path d="m9.5 9.5 5 5m0-5-5 5"/>',()=>{
         filter.value='';refresh();filter.focus();
       });
-      const close=button('×',tr('Закрыть журнал','Close log'),'http-debug-log-close',()=>{
+      const close=button(tr('Закрыть журнал','Close log'),'http-debug-log-close','<path d="m6 6 12 12M18 6 6 18"/>',()=>{
         FieldHelp.hide();trigger.focus({preventScroll:true});
       });
       list=el('div',null,'http-debug-log-list');
