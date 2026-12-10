@@ -394,16 +394,13 @@
       for (const page of ['help','docs','chat','labs','tools','mcp','rag','settings']) targets['panel-page-'+page]='.workspace-switch[data-page="'+page+'"]';
       Object.assign(targets,{'panel-back':'.workspace-back','panel-forward':'.workspace-forward',send:'#send-btn',suggestions:'#suggestions-btn',message:'#msg-input'});
       if (['send','suggestions','message'].includes(action) && !slots.includes('chat')) api.openBeside('chat', sourceWindow || 'help');
-      if (action === 'separator' || ['panel-swap','panel-maximize','panel-close'].includes(action)) {
+      // Only the splitter requires two panels to exist. Disabled panel buttons are still valid highlight targets.
+      if (action === 'separator') {
         if (slots.filter(Boolean).length < 2) api.openBeside('chat', sourceWindow || 'help');
-        if (action === 'separator') { api.highlightField(separator, {reveal:false,focus:false}); return; }
+        api.highlightField(separator, {reveal:false,focus:false}); return;
       }
       if (!targets[action]) return;
-      if (action === 'modes') {
-        const trigger = document.getElementById('header-transport-select-trigger');
-        if (trigger.getAttribute('aria-expanded') !== 'true') trigger.click();
-        scheduleCompactSelectClose(document.getElementById('header-transport-toggle'));
-      }
+      // Highlight controls without activating them, including the transport selector.
       const fields = [...document.querySelectorAll(targets[action])].filter(field => field.getClientRects().length);
       const scrollTarget = fields.find(field => {
         const rect = field.getBoundingClientRect();
@@ -437,13 +434,20 @@
         return [style.color, style.backgroundColor, style.borderTopColor].some(isGreen);
       });
       const color = theme.getPropertyValue(options.error ? '--error' : green ? CFG_HELP_HIGHLIGHT_ALTERNATE_COLOR : CFG_HELP_HIGHLIGHT_COLOR).trim();
-      field._helpAnimation = field.animate([
+      const disabled = field.matches(':disabled, [aria-disabled="true"]');
+      const frames = [
         { outline: '3px solid transparent', outlineOffset: '-3px', boxShadow: 'none', offset: 0 },
         { outline: '3px solid ' + color, outlineOffset: '-3px', boxShadow: 'inset 0 0 12px ' + color, offset: .35 },
         { outline: '3px solid ' + color, outlineOffset: '-3px', boxShadow: 'inset 0 0 12px ' + color, offset: .55 },
         { outline: '3px solid transparent', outlineOffset: '-3px', boxShadow: 'none', offset: .85 },
         { outline: '3px solid transparent', outlineOffset: '-3px', boxShadow: 'none', offset: 1 }
-      ], { duration: CFG_HELP_HIGHLIGHT_DURATION_MS, iterations: CFG_HELP_HIGHLIGHT_PULSES, easing: 'ease-in-out' });
+      ];
+      // Disabled controls normally have low opacity; make the pulse visible without enabling them.
+      if (disabled) {
+        const opacity = getComputedStyle(field).opacity;
+        frames.forEach((frame,index)=>{frame.opacity = index===1 || index===2 ? 1 : opacity;});
+      }
+      field._helpAnimation = field.animate(frames, { duration: CFG_HELP_HIGHLIGHT_DURATION_MS, iterations: CFG_HELP_HIGHLIGHT_PULSES, easing: 'ease-in-out' });
     },
     closeSettings() { close('settings'); },
     refreshSettings() { if (slots.includes('settings')) prepareSettings(transportMode); render(); }
