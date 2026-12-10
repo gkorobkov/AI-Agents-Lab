@@ -391,6 +391,9 @@
         'nav-help': 'header [data-app-page="help"]', 'nav-docs': 'header [data-app-page="docs"]', 'nav-chat': 'header .app-nav-link[data-app-page="chat"]', 'nav-labs': 'header [data-app-page="labs"]', 'nav-tools': 'header [data-app-page="tools"]', 'nav-mcp': 'header [data-app-page="mcp"]', 'nav-rag': 'header [data-app-page="rag"]',
         'panel-history': '.workspace-back, .workspace-forward', 'panel-pages': '.workspace-switch', 'panel-swap': '.workspace-swap', 'panel-layout': '.workspace-layout', 'panel-maximize': '.workspace-maximize', 'panel-close': '.workspace-collapse'
       };
+      for (const page of ['help','docs','chat','labs','tools','mcp','rag','settings']) targets['panel-page-'+page]='.workspace-switch[data-page="'+page+'"]';
+      Object.assign(targets,{'panel-back':'.workspace-back','panel-forward':'.workspace-forward',send:'#send-btn',suggestions:'#suggestions-btn',message:'#msg-input'});
+      if (['send','suggestions','message'].includes(action) && !slots.includes('chat')) api.openBeside('chat', sourceWindow || 'help');
       if (action === 'separator' || ['panel-swap','panel-maximize','panel-close'].includes(action)) {
         if (slots.filter(Boolean).length < 2) api.openBeside('chat', sourceWindow || 'help');
         if (action === 'separator') { api.highlightField(separator, {reveal:false,focus:false}); return; }
