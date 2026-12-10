@@ -237,3 +237,12 @@ body[data-transport="webhook"] #composer-endpoint, #connection-summary[hidden] {
 
 /* A connection-status dot does not establish that a URL is usable. */
 #status-dot, #header-status-dot, #connection-summary-dot, #openai-status-dot { display:none; }
+
+/* Shared compact workflow/agent chooser. */
+body[data-transport] .transport-selector .compact-select-trigger {width:fit-content;max-width:min(220px,42vw);min-width:0;}
+.transport-selector .compact-select-trigger > span {min-width:0;flex-shrink:1!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.transport-selector .transport-menu {max-height:min(50vh,320px);overflow-y:auto;}
+.transport-agent-row .compact-select-option {line-height:1.35;overflow-wrap:anywhere;}
+.transport-agent-row .compact-select-option small {display:block;font-weight:400;margin-top:3px;letter-spacing:0;}
+body[data-transport] .transport-selector .agent-incomplete,body[data-transport] .transport-selector .agent-incomplete:hover {color:var(--text-muted);}
+.transport-agent-row .compact-select-option:disabled {opacity:.65;cursor:default;}

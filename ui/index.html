@@ -3735,6 +3735,61 @@ function updateComposerDestination() {
     endpointField.title = endpoint || t('composerNotSet');
   }
 }
+// Both chat selectors use the same agent inventory.
+function refreshChatAgentChoices() {
+  const agents=window.OpenAIAgents;
+  if (!agents) return;
+  const items=agents.profiles.map(agent=>{
+    const profile=allOpenAIProfiles().find(p=>p.id===agent.providerId);
+    const reasons=[];
+    if(!agent.model?.trim()) reasons.push(t('openaiMissingModel'));
+    if(!profile) reasons.push(t('openaiAgentMissingProvider'));
+    else {
+      try { if(!/^https?:$/.test(new URL(profile.baseUrl).protocol)) throw Error(); }
+      catch (_) { reasons.push(t('openaiInvalidUrl')); }
+      if(!isServerOpenAIProfile(profile) && !OpenAIProviderProfiles.key(profile.id)?.trim()) reasons.push(t('openaiMissingKey'));
+    }
+    return {id:agent.id,name:agent.name,reasons};
+  });
+  const selected=items.find(item=>item.id===agents.active);
+  for(const prefix of ['', 'header-']){
+    const menu=document.getElementById(prefix+'transport-select-menu');
+    const value=document.getElementById(prefix+'transport-select-value');
+    const trigger=document.getElementById(prefix+'transport-select-trigger');
+    if(!menu||!value||!trigger)continue;
+    const webhook=document.getElementById(prefix+'transport-btn-webhook');
+    if(webhook.textContent!=='Webhook workflow')webhook.textContent='Webhook workflow';
+    const legacy=document.getElementById(prefix+'transport-btn-openai').closest('.transport-option-row');
+    if(!legacy.hidden)legacy.hidden=true;
+    const caption=transportMode==='openai'?'OpenAI: '+(selected?.name||''):transportMode==='webhook'?'Webhook workflow':t('demoMode');
+    if(value.textContent!==caption)value.textContent=caption;
+    trigger.classList.toggle('agent-incomplete',transportMode==='openai'&&!!selected?.reasons.length);
+    const tooltip=caption+(transportMode==='openai'&&selected?.reasons.length?' — '+selected.reasons.join(' '):'');
+    if(trigger.title!==tooltip)trigger.title=tooltip;
+    const signature=JSON.stringify([lang,transportMode,agents.active,items]);
+    if(menu.dataset.agentSignature===signature)continue;
+    menu.dataset.agentSignature=signature;
+    menu.querySelectorAll('.transport-agent-row').forEach(row=>row.remove());
+    if(!CFG_TRANSPORT_ORDER.includes('openai'))continue;
+    let anchor=legacy;
+    for(const item of items){
+      const row=document.createElement('div');row.className='transport-option-row transport-agent-row';row.setAttribute('role','none');
+      const option=document.createElement('button');option.type='button';option.className='compact-select-option';option.setAttribute('role','menuitemradio');
+      option.setAttribute('aria-checked',String(transportMode==='openai'&&item.id===agents.active));
+      option.textContent='OpenAI: '+item.name;
+      option.title=option.textContent+(item.reasons.length?' — '+item.reasons.join(' '):'');
+      if(item.reasons.length){
+        option.classList.add('agent-incomplete');option.setAttribute('aria-disabled','true');option.disabled=true;
+        const hint=document.createElement('small');hint.textContent=toolHttpText('Требуется настройка','Setup required');option.append(hint);
+      }
+      option.onclick=()=>{agents.activate(item.id);setTransport('openai');refreshChatAgentChoices();};
+      const gear=document.createElement('button');gear.type='button';gear.className='transport-option-gear';gear.setAttribute('role','menuitem');gear.textContent='⚙';
+      gear.title=toolHttpText('Настроить агента: ','Configure agent: ')+item.name+(item.reasons.length?' — '+item.reasons.join(' '):'');gear.setAttribute('aria-label',gear.title);
+      gear.onclick=event=>{agents.activate(item.id);openTransportSettings('openai',event);refreshChatAgentChoices();};
+      row.append(option,gear);anchor.after(row);anchor=row;
+    }
+  }
+}
 function updateTransportUI() {
   document.body.dataset.transport = transportMode;
   renderSuggestionMenu();
@@ -3777,6 +3832,7 @@ function updateTransportUI() {
   updateDemoSettingsPinUI();
   updateComposerDestination();
   renderOpenAIProfiles();
+  refreshChatAgentChoices();
 }
 function toggleActiveSettings() {
   if (window.appWorkspace) { window.appWorkspace.openSettings(transportMode); return; }
@@ -4753,9 +4809,10 @@ document.querySelectorAll('.compact-select').forEach(select => {
       const rect = select.getBoundingClientRect();
       const column = parseFloat(getComputedStyle(menu.querySelector('.transport-option-row')).gridTemplateColumns.split(' ').pop()) || 30;
       const inset = parseFloat(getComputedStyle(menu).paddingRight) + parseFloat(getComputedStyle(menu).borderRightWidth);
-      menu.style.width = (gear.left + gear.width / 2 - rect.left + column / 2 + inset) + 'px';
+      refreshChatAgentChoices();
+      menu.style.width = Math.min(Math.max(240, gear.left + gear.width / 2 - rect.left + column / 2 + inset), Math.max(100, innerWidth-rect.left-8)) + 'px';
     }
-    if (willOpen && !finePointer.matches) options[0]?.focus();
+    if (willOpen && !finePointer.matches) (select.classList.contains('transport-selector') ? select.querySelector('.transport-option-row:not([hidden]) .compact-select-option:not(:disabled)') : options[0])?.focus();
   });
   select.addEventListener('keydown', e => {
     if (e.key === 'Escape') {

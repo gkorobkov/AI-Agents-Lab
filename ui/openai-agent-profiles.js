@@ -54,6 +54,7 @@
   const store = () => {
     localStorage.setItem('ai_openai_agents',JSON.stringify(agents));
     localStorage.setItem('ai_openai_active_agent',active);
+    refreshChatAgentChoices();
   };
   function requestConfig(draft) {
     const profile = providerProfile(provider.value);
@@ -85,6 +86,7 @@
     renderInventory();
     for (const update of updates) update();
     ModelPicker.refreshReference($('openai-model'));
+    refreshChatAgentChoices();
   }
   function capture() {
     const agent = activeAgent();
@@ -291,7 +293,7 @@
     },
     onRequest:entry=>window.OpenAIProviderManager?.beginLog(entry)
   });
-  window.OpenAIAgents = {requestConfig,syncProviders,get active(){return active;},get activeProvider(){return activeAgent().providerId;},get activeModel(){return activeAgent().model;},get activeName(){return activeAgent().name;},get profiles(){return copy(agents);}};
+  window.OpenAIAgents = {requestConfig,syncProviders,activate,get active(){return active;},get activeProvider(){return activeAgent().providerId;},get activeModel(){return activeAgent().model;},get activeName(){return activeAgent().name;},get profiles(){return copy(agents);}};
   apply();
   store();
   localStorage.removeItem('ai_openai_config');
