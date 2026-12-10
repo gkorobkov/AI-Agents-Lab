@@ -1093,7 +1093,7 @@
   on('browse', 'Загрузка документов…', async () => { const count = await browse(context(), null); status('Загружено документов: ' + count + '.'); });
   async function navigateDocuments(page) {
     await browse(context(), documentOffsets[page], page, false);
-    status('Загружена страница ' + (page+1) + '.');
+    status('');
   }
   on('next', 'Загрузка следующей страницы…', () => navigateDocuments(documentPage+1));
   on('prev', 'Загрузка предыдущей страницы…', () => navigateDocuments(documentPage-1));

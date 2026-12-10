@@ -549,7 +549,7 @@ const CFG_OPENAI_DEFAULT_AGENT = {
   .response-view .switch input:checked + .slider { background: #527f88; }
   .response-view .switch input:checked + .slider::before { transform: translateX(12px); }
   .response-view .switch input:focus-visible + .slider { outline: 2px solid var(--text-muted); outline-offset: 3px; }
-  .tool-builder { grid-column: 1 / -1; margin: 1px 0 8px; border: 1px solid rgba(0,200,255,.22); border-left: 2px solid var(--accent2); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface2) 66%, transparent); overflow: hidden; }
+  .tool-builder { grid-column: 1 / -1; margin: 1px 0 8px; border: 1px solid rgba(0,200,255,.22); border-left: 1px solid color-mix(in srgb, var(--accent2) 40%, var(--border)); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--surface2) 66%, transparent); overflow: hidden; }
   .tool-builder > summary { display: flex; align-items: center; gap: 9px; min-height: 40px; padding: 8px 11px; cursor: pointer; color: var(--text); font: 600 10px var(--font-ui); list-style: none; }
   .tool-builder > summary::-webkit-details-marker { display: none; }
   .tool-builder > summary::before { content: '+'; color: var(--accent2); font: 700 15px var(--font-mono); }
