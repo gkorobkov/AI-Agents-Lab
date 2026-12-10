@@ -381,13 +381,20 @@
       } else open('settings');
       if (options.field) api.highlightField(options.field);
     },
-    highlightHelp(action) {
+    highlightHelp(action, sourceWindow) {
       const targets = {
         modes: '#header-transport-select-trigger, #header-transport-select-menu, #transport-select-trigger, #transport-select-menu, #composer-transport-select-trigger',
         settings: '#mode-settings-btn, #header-chat-settings-btn, #composer-mode-settings-btn, .workspace-switch[data-page="settings"]',
         webhook: '#header-webhook-url',
-        layout: '#panel-side-btn, .workspace-layout'
+        layout: '#panel-side-btn, .workspace-layout',
+        menu: '#burger-btn', debug: '#btn-debug-toggle', clear: '#btn-clear', language: '#lang-btn', theme: '#theme-btn',
+        'nav-help': 'header [data-app-page="help"]', 'nav-docs': 'header [data-app-page="docs"]', 'nav-chat': 'header .app-nav-link[data-app-page="chat"]', 'nav-labs': 'header [data-app-page="labs"]', 'nav-tools': 'header [data-app-page="tools"]', 'nav-mcp': 'header [data-app-page="mcp"]', 'nav-rag': 'header [data-app-page="rag"]',
+        'panel-history': '.workspace-back, .workspace-forward', 'panel-pages': '.workspace-switch', 'panel-swap': '.workspace-swap', 'panel-layout': '.workspace-layout', 'panel-maximize': '.workspace-maximize', 'panel-close': '.workspace-collapse'
       };
+      if (action === 'separator' || ['panel-swap','panel-maximize','panel-close'].includes(action)) {
+        if (slots.filter(Boolean).length < 2) api.openBeside('chat', sourceWindow || 'help');
+        if (action === 'separator') { api.highlightField(separator, {reveal:false,focus:false}); return; }
+      }
       if (!targets[action]) return;
       if (action === 'modes') {
         const trigger = document.getElementById('header-transport-select-trigger');
@@ -403,7 +410,7 @@
     },
     highlightField(id, options = {}) {
       const field = typeof id === 'string' ? document.getElementById(id) : id;
-      if (!field || (!workspace.contains(field) && !workspace.contains(field.ownerDocument.defaultView?.frameElement) && !['transport-select-trigger', 'transport-select-menu', 'mode-settings-btn', 'header-transport-select-trigger', 'header-transport-select-menu', 'header-chat-settings-btn', 'header-webhook-url', 'panel-side-btn'].includes(field.id))) return;
+      if (!field || (!workspace.contains(field) && !workspace.contains(field.ownerDocument.defaultView?.frameElement) && !field.closest('body > header') && !['transport-select-trigger', 'transport-select-menu', 'mode-settings-btn', 'header-transport-select-trigger', 'header-transport-select-menu', 'header-chat-settings-btn', 'header-webhook-url', 'panel-side-btn'].includes(field.id))) return;
       for (let parent = options.reveal === false ? null : field.parentElement; parent && parent !== workspace; parent = parent.parentElement) {
         if (parent.tagName === 'DETAILS') parent.open = true;
       }

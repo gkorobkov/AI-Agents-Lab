@@ -25,7 +25,7 @@
     if (link.dataset.labId) return;
     if (link.dataset.helpHighlight) {
       event.preventDefault();
-      parent.appWorkspace.highlightHelp(link.dataset.helpHighlight);
+      parent.appWorkspace.highlightHelp(link.dataset.helpHighlight, window);
       return;
     }
     const url = new URL(link.href, location.href);
