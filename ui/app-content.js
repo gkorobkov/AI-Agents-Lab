@@ -49,7 +49,15 @@
       }
       if (url.hash) {
         if (link.dataset.openBeside === 'chat') parent.appWorkspace.highlightField(url.hash.slice(1));
-        else parent.navigateApp(link.dataset.openBeside, url.hash);
+        else {
+          // Scroll the adjacent iframe directly: navigating again could collapse the split in full-screen mode.
+          const frame = parent.document.querySelector('.workspace-panel[data-panel="' + link.dataset.openBeside + '"] iframe');
+          if (frame) {
+            const jump = () => frame.contentDocument?.getElementById(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView();
+            if (frame.contentDocument?.readyState === 'complete' && frame.contentDocument.URL !== 'about:blank') jump();
+            else frame.addEventListener('load', jump, { once: true });
+          }
+        }
       }
       return;
     }
