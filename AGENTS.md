@@ -149,3 +149,5 @@ Match the existing inline HTML/CSS/JavaScript style in `ui/index.html`: two-spac
 Create a Git commit only after the user explicitly approves committing the current changes. Leave changes uncommitted when approval has not been given. A request to implement, fix, or test changes does not authorize a commit.
 
 Recent commits use short imperative summaries such as `add favicon`, `update system prompt`, and focused `Update`/`Refactor` descriptions. Keep each change scoped and describe visible behavior in the commit summary. Do not include generated `.build/` output unless the release workflow requires it.
+
+- Workspace headers keep Back, the current page icon, Swap, Maximize and Close visible. Order the right-hand controls Layout, Swap, Maximize, Close. Use actual header width to hide optional controls one at a time; prioritize Layout and then pages nearest the current page, with Forward lowest priority. Restore original order on expansion. Reuse existing SVGs and disabled states.

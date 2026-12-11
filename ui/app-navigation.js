@@ -202,6 +202,42 @@
       if (frame?.contentDocument) frame.contentDocument.documentElement.dataset.theme = document.documentElement.dataset.theme;
     });
   }
+  // Keep the five essential controls, then restore optional controls by priority.
+  function visiblePanelControls(pageOrder, current, capacity) {
+    const required = ['back', current, 'swap', 'maximize', 'close'];
+    const currentIndex = pageOrder.indexOf(current);
+    const nearby = pageOrder.filter(page => page !== current).sort((a,b) =>
+      Math.abs(pageOrder.indexOf(a) - currentIndex) - Math.abs(pageOrder.indexOf(b) - currentIndex));
+    const optional = ['layout', ...nearby, 'forward'];
+    return new Set([...required, ...optional.slice(0, Math.max(0, capacity - required.length))]);
+  }
+  function fitPanelHeader(head) {
+    if (!head.clientWidth) return;
+    const buttons = [...head.querySelectorAll('button[data-fit-key]')];
+    const current = head.querySelector('.workspace-switch[aria-current="page"]');
+    if (!current || !buttons.length) return;
+    const style = getComputedStyle(head);
+    const gap = parseFloat(style.columnGap) || 0;
+    const available = head.clientWidth - (parseFloat(style.paddingLeft) || 0) - (parseFloat(style.paddingRight) || 0);
+    const buttonWidth = current.getBoundingClientRect().width || parseFloat(getComputedStyle(current).width);
+    if (!buttonWidth) return;
+    const capacity = Math.max(5, Math.floor((available + gap) / (buttonWidth + gap)));
+    const order = buttons.filter(button => button.classList.contains('workspace-switch')).map(button => button.dataset.fitKey);
+    const visible = visiblePanelControls(order, current.dataset.fitKey, capacity);
+    const title = head.querySelector('strong');
+    // Keep the caption only when the complete toolbar and its title fit comfortably.
+    title.hidden = false;
+    const titleWidth = title.scrollWidth;
+    title.hidden = !(capacity >= buttons.length && available >= buttons.length * (buttonWidth + gap) + titleWidth);
+    for (const button of buttons) {
+      const hide = !visible.has(button.dataset.fitKey);
+      if (hide && button === document.activeElement) head.focus();
+      button.hidden = hide;
+    }
+  }
+  const headerObserver = new ResizeObserver(entries => {
+    for (const {target} of entries) fitPanelHeader(target);
+  });
   function refreshLabels() {
     const position = mobile.matches ? (side === 'start' ? text('сверху', 'above') : text('снизу', 'below')) : (side === 'start' ? text('слева', 'on the left') : text('справа', 'on the right'));
     const nextLayout = nextLayoutStep();
@@ -225,10 +261,13 @@
         const caption = direction < 0 ? text('Назад в этой панели', 'Back in this panel') : text('Вперёд в этой панели', 'Forward in this panel');
         const markup = icon(direction < 0 ? '<path d="M19 12H5m7-7-7 7 7 7"/>' : '<path d="M5 12h14m-7-7 7 7-7 7"/>');
         const control = iconButton(markup, caption, () => navigatePanelHistory(historyIndex, direction), direction < 0 ? 'workspace-back' : 'workspace-forward');
+        control.dataset.fitKey = direction < 0 ? 'back' : 'forward';
         control.disabled = !state || !state.entries[state.cursor + direction];
         head.append(control);
       });
-      navigationOrder.flatMap(candidate => candidate === 'chat' ? ['chat', 'settings'] : [candidate]).forEach(candidate => {
+      const pageOrder = navigationOrder.flatMap(candidate => candidate === 'chat' ? ['chat', 'settings'] : [candidate]);
+      if (!pageOrder.includes(id)) pageOrder.push(id);
+      pageOrder.forEach(candidate => {
         const split = slots.filter(Boolean).length > 1;
         const target = split ? slots.indexOf(id) : undefined;
         const hint = label(candidate);
@@ -236,6 +275,7 @@
           open(candidate, target); panels[candidate].head.focus();
         }, 'workspace-switch');
         switcher.dataset.page = candidate;
+        switcher.dataset.fitKey = candidate;
         if (candidate === id) switcher.setAttribute('aria-current', 'page');
         switcher.disabled = slots.includes(candidate);
         if (switcher.disabled) {
@@ -264,7 +304,13 @@
         panels[id].head.querySelector('.workspace-layout')?.focus();
       }, 'workspace-layout');
       layout.dataset.layout = sideButton.dataset.layout;
-      head.append(swap, layout, maximize, collapse);
+      layout.dataset.fitKey = 'layout';
+      swap.dataset.fitKey = 'swap';
+      maximize.dataset.fitKey = 'maximize';
+      collapse.dataset.fitKey = 'close';
+      head.append(layout, swap, maximize, collapse);
+      fitPanelHeader(head);
+      headerObserver.observe(head);
     });
     separator.setAttribute('aria-label', text('Размер областей', 'Panel sizes'));
     separator.setAttribute('aria-orientation', mobile.matches ? 'horizontal' : 'vertical');
