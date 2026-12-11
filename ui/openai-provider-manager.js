@@ -22,7 +22,7 @@
         };
       } catch (error) { setAutosaveStatus('openai-autosave-status',error.message,'error'); }
     },
-    label:()=>t('openaiProviderProfile'),language:()=>lang
+    label:()=>t('openaiProviderName'),language:()=>lang
   });
   const readyProviders = new Set();
   const summary = document.getElementById('openai-limits-summary');

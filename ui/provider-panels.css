@@ -165,7 +165,7 @@ html[data-theme="light"] .panel-heading-title > span { color:#53617d; }
 }
 @container(max-width:39.99rem) { .connection-card-shell > .connection-panel, #openai-settings .connection-card-shell > .connection-panel { padding:12px 6px; border:0; border-bottom:1px solid var(--border); border-radius:0; background:transparent; } }
 
-/* Inventory/editor visual trial. Section backgrounds are independent of controls and rows. */
+/* Shared flat inventory/detail layout: section dividers span the entire panel. */
 #openai-settings :is(.openai-credentials,.agent-panel) { --inventory-section-inset:12px; }
 #openai-settings :is(.openai-credentials,.agent-panel) > .panel-section {
   margin-inline:calc(-1 * var(--inventory-section-inset));
@@ -176,24 +176,8 @@ html[data-theme="light"] .panel-heading-title > span { color:#53617d; }
   padding-block-end:0;
   box-shadow:none;
 }
-#openai-settings .inventory-style-list {
-  padding:0 var(--inventory-section-inset) 0;
-  margin-inline:calc(-1 * var(--inventory-section-inset));
-}
-#openai-settings .inventory-style-list[data-style-fill="true"],
-#openai-settings .panel-section[data-style-fill="true"] {
-  background:color-mix(in srgb,var(--accent2) 5%,var(--surface));
-}
-#openai-settings .inventory-style-list[data-style-fill="true"] { padding-block:8px; }
-#openai-settings .inventory-style-list { padding-block:8px; }
-#openai-settings .inventory-style-trial {
-  display:flex; flex-wrap:wrap; align-items:center; gap:5px 12px;
-  margin:0 0 6px; color:var(--text-muted); font:11px/1.5 var(--font-mono);
-}
-#openai-settings .inventory-style-trial > label {
-  display:inline-flex; align-items:center; gap:6px; cursor:pointer; white-space:nowrap;
-}
-#openai-settings .inventory-style-trial > strong { font-weight:400; }
+/* Singular editor heading uses the same typography as the inventory heading. */
+#openai-settings .connection-panel .selected-item-title { margin:0; color:var(--accent); font:var(--settings-font-title,14px)/1.4 var(--font-mono,var(--mono)); }
 @container(max-width:39.99rem) {
   #openai-settings :is(.openai-credentials,.agent-panel) { --inventory-section-inset:6px; }
 }

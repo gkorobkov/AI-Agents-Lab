@@ -248,7 +248,7 @@
     commitOpenAISettings();
   });
   const updates = [
-    ['name',nameInput,'openai-agent-name-label','openaiAgentName'],
+    ['name',nameInput,'openai-agent-name-label','openaiAgentSingular'],
     ['providerId',provider,'openai-agent-provider-label','openaiProviderName'],
     ['model',model,'openai-agent-model-label','openaiModel']
   ].map(([key,field,caption,label])=>ProviderPanel.fieldToggle($(caption),{
