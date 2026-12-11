@@ -121,7 +121,7 @@ flowchart LR
 
 Бесплатно для некоммерческого использования. Для коммерческого использования требуется платная лицензия. Подробнее — [LICENSE](LICENSE).
 
-Автор проекта: [Георгий Коробков](https://github.com/gkorobkov) · [Telegram](https://t.me/gkorobkov) · [Email](mailto:gkorobkov@gmail.com).
+Автор проекта: [Георгий Коробков](https://github.com/gkorobkov).
 
 ---
 
