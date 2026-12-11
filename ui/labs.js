@@ -202,6 +202,19 @@
     const link = $('lab-links').querySelector('[aria-current="page"]');
     if (link) link.querySelector('small').textContent = `${count.completed}/${count.total}`;
   }
+  // Match the app navigation icons for adjacent-panel links, including imported labs.
+  const panelLinkIcons = {"chat":"<svg width=\"17\" height=\"17\" style=\"vertical-align:-3px;margin-right:5px;color:var(--accent2,var(--cyan))\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-2 2V11.5a9.5 9.5 0 0 1 19 0Z\"/><path d=\"M7 10h10M7 14h6\"/></svg>","help":"<svg width=\"17\" height=\"17\" style=\"vertical-align:-3px;margin-right:5px;color:var(--accent2,var(--cyan))\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M9.5 8.5a2.5 2.5 0 1 1 4 2c-1 .6-1.5 1-1.5 2\"/><path d=\"M12 16h.01\"/></svg>","docs":"<svg width=\"17\" height=\"17\" style=\"vertical-align:-3px;margin-right:5px;color:var(--accent2,var(--cyan))\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5v16M12 5C9 3 5 3 2 4v16c3-1 7-1 10 1 3-2 7-2 10-1V4c-3-1-7-1-10 1Z\"/></svg>","labs":"<svg width=\"17\" height=\"17\" style=\"vertical-align:-3px;margin-right:5px;color:var(--accent2,var(--cyan))\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9 3h6M10 3v7l-6 9a1 1 0 0 0 1 2h14a1 1 0 0 0 1-2l-6-9V3M8 15h8\"/></svg>","tools":"<svg width=\"17\" height=\"17\" style=\"vertical-align:-3px;margin-right:5px;color:var(--accent2,var(--cyan))\" viewBox=\"0 0 24 24\" fill=\"currentColor\" aria-hidden=\"true\"><path d=\"m2 1 3 2 1 3 4.5 4.5-1 1L5 7 2 6 1 3Zm12 13 1.5-1.5 7 6.5a2.1 2.1 0 0 1-3 3L13 15.5Z\"/><path fill-rule=\"evenodd\" d=\"M22.5 2a6 6 0 0 0-8 7.5L2 19a2.4 2.4 0 0 0 3 3L16 11.5A6 6 0 0 0 23 4l-4 4-3-3 4-4a6 6 0 0 1 2.5 1ZM4.8 19.8a1 1 0 1 0-1.4 1.4 1 1 0 0 0 1.4-1.4Z\"/></svg>","mcp":"<svg width=\"17\" height=\"17\" style=\"vertical-align:-3px;margin-right:5px;color:var(--accent2,var(--cyan))\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"8\" y=\"2\" width=\"8\" height=\"6\" rx=\"1\"/><rect x=\"2\" y=\"16\" width=\"7\" height=\"6\" rx=\"1\"/><rect x=\"15\" y=\"16\" width=\"7\" height=\"6\" rx=\"1\"/><path d=\"M12 8v4M5.5 16v-4h13v4\"/></svg>","rag":"<svg width=\"17\" height=\"17\" style=\"vertical-align:-3px;margin-right:5px;color:var(--accent2,var(--cyan))\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><ellipse cx=\"9\" cy=\"5\" rx=\"6\" ry=\"3\"/><path d=\"M3 5v12c0 1.7 2.7 3 6 3M15 5v5M3 11c0 1.7 2.7 3 6 3\"/><circle cx=\"16\" cy=\"16\" r=\"4\"/><path d=\"m19 19 3 3\"/></svg>","settings":"<svg width=\"17\" height=\"17\" style=\"vertical-align:-3px;margin-right:5px;color:var(--accent2,var(--cyan))\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M9.5 2h5l.5 3 2 1.2 2.8-1 2.5 4.3L20 11.4v2.2l2.3 1.9-2.5 4.3-2.8-1-2 1.2-.5 3h-5L9 20l-2-1.2-2.8 1-2.5-4.3L4 13.6v-2.2L1.7 9.5l2.5-4.3 2.8 1L9 5Z\" transform=\"translate(0 -.5)\"/><circle cx=\"12\" cy=\"12\" r=\"3.5\"/></svg>"};
+  function renderLabLink(block) {
+    const caption = block.openBeside ? block.text.trim().replace(/\s*→$/, '') + ' →' : block.text;
+    const link = linkTo(caption, block.href);
+    if (block.openBeside) link.dataset.openBeside = block.openBeside;
+    const svg = panelLinkIcons[block.icon || block.openBeside];
+    if (svg) {
+      const icon = node('span'); icon.setAttribute('aria-hidden', 'true');
+      icon.innerHTML = svg; link.prepend(icon);
+    }
+    return link;
+  }
   function renderBlocks(container, blocks = []) {
     blocks.forEach(block => {
       if (block.type === 'paragraph') {
@@ -209,26 +222,13 @@
         (block.content || [block.text]).forEach(part => {
           if (typeof part === 'string') paragraph.append(document.createTextNode(part));
           else {
-            const link = linkTo(part.text, part.href);
-            if (part.openBeside) link.dataset.openBeside = part.openBeside;
-            paragraph.append(link);
+            paragraph.append(renderLabLink(part));
           }
         });
         container.append(paragraph);
       }
       if (block.type === 'link') {
-        const link = linkTo(block.text, block.href);
-        if (block.openBeside) link.dataset.openBeside = block.openBeside;
-        if (block.icon === 'settings') {
-          const icon = node('span'); icon.setAttribute('aria-hidden', 'true');
-          icon.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" style="vertical-align:-3px;margin-right:5px"><path d="M9.5 2h5l.5 3 2 1.2 2.8-1 2.5 4.3L20 11.4v2.2l2.3 1.9-2.5 4.3-2.8-1-2 1.2-.5 3h-5L9 20l-2-1.2-2.8 1-2.5-4.3L4 13.6v-2.2L1.7 9.5l2.5-4.3 2.8 1L9 5Z" transform="translate(0 -.5)"/><circle cx="12" cy="12" r="3.5"/></svg>';
-          link.replaceChildren(icon, document.createTextNode(block.text));
-        }
-        if (block.icon === 'help') {
-          const icon = node('span'); icon.setAttribute('aria-hidden', 'true');
-          icon.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="vertical-align:-3px;margin-right:5px"><circle cx="12" cy="12" r="9"/><path d="M9.5 8.5a2.5 2.5 0 1 1 4 2c-1 .6-1.5 1-1.5 2M12 16h.01"/></svg>';
-          link.prepend(icon);
-        }
+        const link = renderLabLink(block);
         const line = node('div', undefined, 'lab-link-block'); line.append(link); container.append(line);
       }
       if (block.type === 'list') {

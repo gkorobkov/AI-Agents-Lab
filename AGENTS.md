@@ -139,7 +139,7 @@ Match the existing inline HTML/CSS/JavaScript style in `ui/index.html`: two-spac
 - Use `help-ui-name` for muted green documentation names. References to interactive elements use standard link styling plus the matching icon. Clicking a reference only highlights the existing element twice. It must not open panels, navigate, switch transport, or reveal hidden settings.
 - Reuse `appWorkspace.highlightHelp` / `highlightField` and `CFG_HELP_HIGHLIGHT_*`: exactly two gentle pulses. Highlight every visible counterpart in the main header and window headers together. Do not create separate animations.
 - «Показать режимы» only opens the header dropdown and highlights both its trigger and list twice. Preserve the current panels and layout.
-- For links intended to open a panel, explicitly write «Открыть» before the icon-link and add an arrow after its caption. Keep opening actions distinct from highlight-only references.
+- For links intended to open a panel, explicitly write «Открыть» before the icon-link and add an arrow after its caption. All links opening an adjacent panel (data-open-beside, data-app-beside, lab openBeside) end in → in both languages and use the matching navigation SVG wherever applicable. Keep opening actions distinct from highlight-only references; the arrow is not part of a prompt inserted into chat. Present linked control values in lab preparation on separate lines.
 - Links to sections on the same Help page expand the target section and scroll smoothly to it. Keep Help free of Stub descriptions.
 
 - Before deleting any file from the workspace, obtain explicit user confirmation covering that file or a clearly identified set of files.

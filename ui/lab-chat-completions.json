@@ -44,7 +44,7 @@
     "blocks": [
       {
         "type": "link",
-        "text": "Получение Base URL и API-ключа у LLM провайдера",
+        "text": "Получение Base URL и API-ключа у LLM провайдера →",
         "href": "documentation.html#connect-neuraldeep",
         "openBeside": "help",
         "icon": "help"
@@ -67,7 +67,8 @@
         "type": "link",
         "text": "Открыть чат рядом с лабораторной →",
         "href": "index.html#msg-input",
-        "openBeside": "chat"
+        "openBeside": "chat",
+        "icon": "chat"
       },
       {
         "type": "paragraph",
@@ -76,37 +77,39 @@
       },
       {
         "type": "paragraph",
-        "content": [
-          "Контрольные настройки: ",
-          {
-            "type": "link",
-            "text": "temperature: 0.7",
-            "href": "./?page=settings&field=openai-temperature",
-            "openBeside": "settings"
-          },
-          " · ",
-          {
-            "type": "link",
-            "text": "top_p: 1",
-            "href": "./?page=settings&field=openai-top-p",
-            "openBeside": "settings"
-          },
-          " · ",
-          {
-            "type": "link",
-            "text": "n: 1",
-            "href": "./?page=settings&field=openai-n",
-            "openBeside": "settings"
-          },
-          " · ",
-          {
-            "type": "link",
-            "text": "max_completion_tokens: 10000",
-            "href": "./?page=settings&field=openai-max-completion-tokens",
-            "openBeside": "settings"
-          },
-          ". История и Tools выключены."
-        ]
+        "text": "Контрольные настройки:"
+      },
+      {
+        "type": "link",
+        "text": "temperature: 0.7 →",
+        "href": "./?page=settings&field=openai-temperature",
+        "openBeside": "settings",
+        "icon": "settings"
+      },
+      {
+        "type": "link",
+        "text": "top_p: 1 →",
+        "href": "./?page=settings&field=openai-top-p",
+        "openBeside": "settings",
+        "icon": "settings"
+      },
+      {
+        "type": "link",
+        "text": "n: 1 →",
+        "href": "./?page=settings&field=openai-n",
+        "openBeside": "settings",
+        "icon": "settings"
+      },
+      {
+        "type": "link",
+        "text": "max_completion_tokens: 10000 →",
+        "href": "./?page=settings&field=openai-max-completion-tokens",
+        "openBeside": "settings",
+        "icon": "settings"
+      },
+      {
+        "type": "paragraph",
+        "text": "История и Tools выключены."
       },
       {
         "type": "paragraph",
@@ -237,7 +240,8 @@
             "type": "link",
             "text": "Открыть чат рядом с лабораторной →",
             "href": "index.html#msg-input",
-            "openBeside": "chat"
+            "openBeside": "chat",
+            "icon": "chat"
           },
           {
             "type": "link",

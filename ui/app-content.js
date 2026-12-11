@@ -43,7 +43,7 @@
       if (link.hasAttribute('data-fill-message')) {
         const input = parent.document.getElementById('msg-input');
         if (input && !input.disabled) {
-          input.value = link.textContent.trim();
+          input.value = link.textContent.trim().replace(/\s*→$/, '');
           input.dispatchEvent(new parent.Event('input', { bubbles: true }));
         }
       }
