@@ -17,6 +17,7 @@
 .rag-layout h2 { margin:0 0 8px; }
 .rag-section-head h2 { margin:0; }
 #rag-collection-panel > .rag-collection-head {display:flex;flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:4px 12px;padding:6px 10px;margin:0;border:1px solid var(--border);background:var(--surface);}
+#rag-collection-panel.panel-selected-detail > .rag-collection-head {padding-inline:0;border:0;background:transparent;}
 #rag-collection-panel > .rag-collection-head h2 {margin:0;font-size:13px;color:var(--text);}
 #rag-collection-panel > .rag-collection-head { -webkit-user-select:text; user-select:text; list-style:none; }
 .rag-collection-head .rag-stat-strip {display:contents;font:11px/1.7 var(--mono);}

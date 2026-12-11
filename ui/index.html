@@ -12,6 +12,8 @@ const APP_VERSION = '1.7.1';
 // ║                   CONFIGURABLE DEFAULTS                  ║
 // ╚══════════════════════════════════════════════════════════╝
 
+// Temporary visual comparison only; never included in provider or agent records.
+const CFG_INVENTORY_STYLE_TRIAL = { providerTable:false, providerEditor:false, providerLimits:false, agentTable:false, agentEditor:false };
 const CFG_LOCAL_PROXY_DEFAULT_URL = 'http://localhost:8080';
 const CFG_LOCAL_PROXY_HEALTH_TIMEOUT_MS = 5000;
 
@@ -1996,8 +1998,8 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
 #messages .chat-data .json-literal { color:#b4a3c7; }
 </style>
 <link rel="stylesheet" href="compact-select.css?v=1.7.1">
-<link rel="stylesheet" href="inventory-table.css?v=1.7.1">
-<link rel="stylesheet" href="provider-panels.css?v=1.7.1">
+<link rel="stylesheet" href="inventory-table.css?v=style-trial-1">
+<link rel="stylesheet" href="provider-panels.css?v=style-trial-1">
 <link rel="stylesheet" href="app-navigation.css?v=1.7.1">
 <link rel="stylesheet" href="field-help.css?v=1.7.1">
 <link rel="stylesheet" href="parameter-toggle.css?v=1.7.1">
@@ -2182,6 +2184,7 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
     <h1 id="openai-settings-title" class="panel-heading-title">OpenAI API <span data-i18n="openaiSettingsSubtitle">· Manage providers</span></h1>
   </div>
   <div class="openai-credentials" id="openai-provider-settings">
+    <div class="inventory-style-trial" data-style-trial="providers"></div>
     <div class="panel-section-heading">
       <h3 class="connection-title" id="openai-providers-title" data-i18n="openaiProviderManagement">Providers</h3>
       <a class="api-docs-link" href="docs.html#openai-api" data-app-beside="settings" data-i18n="openaiDocsLink">OpenAI compatible: description →</a>
@@ -2232,6 +2235,7 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
   </div>
   <div class="connection-card-shell">
   <section class="connection-panel agent-panel" id="openai-agent-panel" aria-labelledby="openai-agents-title">
+    <div class="inventory-style-trial" data-style-trial="agents"></div>
     <div class="panel-section-heading">
       <h3 class="connection-title" id="openai-agents-title" data-i18n="openaiAgentManagement">Manage AI agents</h3>
       <button class="cfg-btn" id="openai-agent-add" type="button" data-i18n-aria-label="openaiAgentAdd"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span data-i18n="openaiProviderAdd">Add</span></button>
@@ -2700,6 +2704,10 @@ const i18n = {
     profileName:        'Profile name',
     openaiProvider:     'OpenAI API provider',
     openaiProviderManagement: 'Providers',
+    inventoryStyleTrial: 'Style trial · backgrounds',
+    inventoryStyleTable: 'Table section',
+    inventoryStyleEditor: 'Selected item',
+    inventoryStyleLimits: 'Limits',
     openaiAgentManagement: 'Manage AI agents',
     openaiAgentName: 'Agent name',
     openaiAgentAdd: 'Add agent',
@@ -2977,6 +2985,10 @@ const i18n = {
     profileName:        'Имя профиля',
     openaiProvider:     'Провайдер OpenAI API',
     openaiProviderManagement: 'Провайдеры',
+    inventoryStyleTrial: 'Тест оформления · фон',
+    inventoryStyleTable: 'Панель таблицы',
+    inventoryStyleEditor: 'Выбранный элемент',
+    inventoryStyleLimits: 'Лимиты',
     openaiAgentManagement: 'Управление ИИ-агентами',
     openaiAgentName: 'Имя агента',
     openaiAgentAdd: 'Добавить агента',
@@ -7186,5 +7198,6 @@ function acceptConsent() {
 <script src="openai-agent-profiles.js?v=1.7.1"></script>
 <script src="openai-field-help.js?v=1.7.1"></script>
 <script src="openai-provider-manager.js?v=1.7.1"></script>
+<script src="inventory-style-trial.js?v=1"></script>
 </body>
 </html>
