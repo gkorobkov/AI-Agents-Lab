@@ -6,6 +6,16 @@
     body: pre.textContent,
     viewer: JsonViewer.create({pre, heading:pre.previousElementSibling, language:() => lang})
   }));
+  const probability = $("cc-value");
+  function updateProbability() {
+    const value = probability.valueAsNumber;
+    const valid = Number.isFinite(value) && value <= 0 && value !== -9999;
+    const p = valid ? Math.exp(value) : 0;
+    probability.nextElementSibling.value = valid ? (p < 0.0001 ? "<0.01%" : (100 * p).toFixed(2) + "%") : "—";
+    probability.parentElement.querySelector("meter").value = p;
+  }
+  probability.addEventListener("input", updateProbability);
+  updateProbability();
   function syncToggle() {
     const expanded = sections.length > 0 && sections.every(section => section.open);
     const caption = lang === 'ru' ? (expanded ? 'Свернуть все разделы' : 'Раскрыть все разделы') : (expanded ? 'Collapse all sections' : 'Expand all sections');

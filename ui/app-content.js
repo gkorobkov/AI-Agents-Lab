@@ -30,6 +30,17 @@
     }
     const url = new URL(link.href, location.href);
     if (url.origin !== location.origin) return;
+    // Opening a second panel reflows the lab. Keep the current task in view.
+    const task = link.closest('.experiment');
+    if (task && link.dataset.openBeside && page === 'labs') {
+      const width = innerWidth;
+      requestAnimationFrame(() => {
+        if (innerWidth === width) return;
+        const toc = document.getElementById('lab-toc');
+        const inset = document.querySelector('.lab-bar').offsetHeight + (toc.offsetWidth >= innerWidth * .75 ? toc.offsetHeight : 0);
+        window.scrollBy({top:task.getBoundingClientRect().top - inset - 6,behavior:'instant'});
+      });
+    }
     if (url.searchParams.get('page') === 'settings') {
       event.preventDefault();
       parent.appWorkspace.openSettings('openai', { profile: url.searchParams.get('profile'), field: url.searchParams.get('field'), sourceWindow: link.dataset.openBeside ? window : undefined });
@@ -53,7 +64,7 @@
           // Scroll the adjacent iframe directly: navigating again could collapse the split in full-screen mode.
           const frame = parent.document.querySelector('.workspace-panel[data-panel="' + link.dataset.openBeside + '"] iframe');
           if (frame) {
-            const jump = () => frame.contentDocument?.getElementById(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView();
+            const jump = () => frame.contentDocument?.getElementById(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView({behavior:link.dataset.openBeside === 'docs' ? 'instant' : 'auto'});
             if (frame.contentDocument?.readyState === 'complete' && frame.contentDocument.URL !== 'about:blank') jump();
             else frame.addEventListener('load', jump, { once: true });
           }

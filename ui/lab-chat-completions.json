@@ -44,6 +44,12 @@
     "blocks": [
       {
         "type": "link",
+        "text": "Открыть Доки · как читать запрос и ответ",
+        "href": "docs.html#cc-request",
+        "openBeside": "docs"
+      },
+      {
+        "type": "link",
         "text": "Получение Base URL и API-ключа у LLM провайдера →",
         "href": "documentation.html#connect-neuraldeep",
         "openBeside": "help",
@@ -113,6 +119,11 @@
       },
       {
         "type": "paragraph",
+        "text": "В начале оставьте Reasoning effort, Verbosity и Logprobs в режиме «Не отправлять». Если Top logprobs уже заполнено, сначала включите Logprobs, очистите значение и верните Logprobs в исходный режим. Если модель отклоняет Temperature и Top p, очистите их и проверьте отсутствие полей в Debug. Для опытов с выбором токенов нужна модель с поддержкой этих полей.",
+        "tone": "normal"
+      },
+      {
+        "type": "paragraph",
         "tone": "normal",
         "text": "Перед новым опытом восстановите контрольные значения, если не указано иное. Меняйте только один исследуемый параметр. Для случайной генерации выполните минимум три повтора; отдельный ответ не доказывает закономерность. Большой лимит не означает, что все токены будут израсходованы, но контролируйте квоту. В кратких опытах можно одинаково ограничить обе серии до 256–512 токенов, если модель это допускает."
       },
@@ -125,7 +136,7 @@
   },
   "experiments": {
     "title": "Эксперименты",
-    "description": "Часть A (01–10): задания в UI. Часть B (11–16): расширенный API через curl/Postman или другой HTTP-клиент. Часть C (17–19): самостоятельная практика. Заполните результат и выводы. Если параметр не поддерживается моделью, приложите ошибку и объясните ограничение.",
+    "description": "Часть A (01–14) выполняйте в AI Agents Lab. Для части B (15–18) используйте curl, Postman или другой HTTP-клиент. Часть C (19–21) выполняйте самостоятельно. Если параметр недоступен, приложите обезличенный текст ошибки и укажите ограничение модели.",
     "labels": {
       "results": "Результат / JSON или текст",
       "answer": "Ответ",
@@ -141,6 +152,12 @@
         "id": "provider-setup",
         "title": "A · Подключение LLM провайдера",
         "blocks": [
+          {
+            "type": "link",
+            "text": "Открыть Доки · Запрос и модель",
+            "href": "docs.html#cc-request",
+            "openBeside": "docs"
+          },
           {
             "type": "paragraph",
             "tone": "normal",
@@ -188,6 +205,12 @@
         "id": "agent-setup",
         "title": "A · Настройка и выбор ИИ-агента",
         "blocks": [
+          {
+            "type": "link",
+            "text": "Открыть Доки · Запрос и модель",
+            "href": "docs.html#cc-request",
+            "openBeside": "docs"
+          },
           {
             "type": "paragraph",
             "tone": "normal",
@@ -238,6 +261,12 @@
         "blocks": [
           {
             "type": "link",
+            "text": "Открыть Доки · Запрос и модель",
+            "href": "docs.html#cc-request",
+            "openBeside": "docs"
+          },
+          {
+            "type": "link",
             "text": "Открыть чат рядом с лабораторной →",
             "href": "index.html#msg-input",
             "openBeside": "chat",
@@ -283,6 +312,12 @@
         "blocks": [
           {
             "type": "link",
+            "text": "Открыть Доки · Запрос и модель",
+            "href": "docs.html#cc-request",
+            "openBeside": "docs"
+          },
+          {
+            "type": "link",
             "text": "LLM Модель →",
             "href": "./?page=settings&field=openai-agent-model",
             "openBeside": "settings",
@@ -313,6 +348,12 @@
         "id": "system-prompt",
         "title": "A · Системный промпт",
         "blocks": [
+          {
+            "type": "link",
+            "text": "Открыть Доки · Роли и история",
+            "href": "docs.html#cc-context",
+            "openBeside": "docs"
+          },
           {
             "type": "link",
             "text": "Системный промпт →",
@@ -363,6 +404,12 @@
         "blocks": [
           {
             "type": "link",
+            "text": "Открыть Доки · Выбор токена",
+            "href": "docs.html#cc-sampling",
+            "openBeside": "docs"
+          },
+          {
+            "type": "link",
             "text": "Температура →",
             "href": "./?page=settings&field=openai-temperature",
             "openBeside": "settings",
@@ -400,6 +447,12 @@
         "blocks": [
           {
             "type": "link",
+            "text": "Открыть Доки · Выбор токена",
+            "href": "docs.html#cc-sampling",
+            "openBeside": "docs"
+          },
+          {
+            "type": "link",
             "text": "Top p →",
             "href": "./?page=settings&field=openai-top-p",
             "openBeside": "settings",
@@ -435,6 +488,12 @@
         "id": "lab6",
         "title": "A · Токены ответа и finish_reason",
         "blocks": [
+          {
+            "type": "link",
+            "text": "Открыть Доки · Лимит, варианты и расход",
+            "href": "docs.html#cc-limits",
+            "openBeside": "docs"
+          },
           {
             "type": "link",
             "text": "Токены ответа →",
@@ -485,6 +544,12 @@
         "blocks": [
           {
             "type": "link",
+            "text": "Открыть Доки · Лимит, варианты и расход",
+            "href": "docs.html#cc-limits",
+            "openBeside": "docs"
+          },
+          {
+            "type": "link",
             "text": "Варианты · n →",
             "href": "./?page=settings&field=openai-n",
             "openBeside": "settings",
@@ -517,6 +582,12 @@
         "blocks": [
           {
             "type": "link",
+            "text": "Открыть Доки · Роли и история",
+            "href": "docs.html#cc-context",
+            "openBeside": "docs"
+          },
+          {
+            "type": "link",
             "text": "Отправлять предыдущие сообщения →",
             "href": "./?page=settings&field=openai-context",
             "openBeside": "settings",
@@ -545,9 +616,165 @@
         ]
       },
       {
+        "id": "lab11",
+        "title": "A · Reasoning effort",
+        "blocks": [
+          {
+            "type": "link",
+            "text": "Открыть Доки · Reasoning effort",
+            "href": "docs.html#cc-reasoning",
+            "openBeside": "docs"
+          },
+          {
+            "type": "code",
+            "label": "Промпт",
+            "text": "Три станка делают три детали за три минуты. За сколько минут шесть таких станков сделают двенадцать деталей? Дай ответ и краткое объяснение."
+          },
+          {
+            "type": "list",
+            "ordered": true,
+            "items": [
+              "Выберите модель с поддержкой low и high. Выключите историю и Tools, оставьте n = 1. Задайте одинаковый достаточный лимит в обеих сериях.",
+              "Установите low. В Debug проверьте reasoning_effort в теле запроса. Повторите с high, сохраняя остальные поля и текст.",
+              "Для каждого запуска запишите ответ, время, finish_reason и usage.completion_tokens_details.reasoning_tokens. Отметьте пропущенные данные как «нет данных». Проверьте ответ расчётом."
+            ]
+          },
+          {
+            "type": "details",
+            "title": "Подсказка · где изменить параметр",
+            "open": false,
+            "blocks": [
+              {
+                "type": "link",
+                "text": "Открыть настройки · Reasoning effort",
+                "href": "./?page=settings&field=openai-reasoning-effort",
+                "openBeside": "settings"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "text": "Менялся ли расход при одинаковом результате? Что ещё могло повлиять на время ответа?",
+            "tone": "question"
+          }
+        ]
+      },
+      {
+        "id": "verbosity",
+        "title": "A · Verbosity",
+        "blocks": [
+          {
+            "type": "link",
+            "text": "Открыть Доки · Verbosity",
+            "href": "docs.html#cc-verbosity",
+            "openBeside": "docs"
+          },
+          {
+            "type": "code",
+            "label": "Промпт",
+            "text": "Объясни начинающему разработчику, как Kubernetes поддерживает нужное число копий приложения."
+          },
+          {
+            "type": "list",
+            "ordered": true,
+            "items": [
+              "Выберите одно поддерживаемое значение reasoning_effort или исключите его из обеих серий. Восстановите одинаковый контекст.",
+              "Сравните verbosity = low и high. В каждом ответе посчитайте слова в message.content, примеры и пояснения. Проверьте, что finish_reason не равен length.",
+              "Сохраните по отрывку обоих ответов и две пары значений «число слов / completion_tokens»."
+            ]
+          },
+          {
+            "type": "paragraph",
+            "text": "Какие детали появились? Почему по одному completion_tokens нельзя судить о длине видимого текста?",
+            "tone": "question"
+          }
+        ]
+      },
+      {
+        "id": "lab9",
+        "title": "A · Logprobs",
+        "blocks": [
+          {
+            "type": "link",
+            "text": "Открыть Доки · Logprobs",
+            "href": "docs.html#cc-logprobs",
+            "openBeside": "docs"
+          },
+          {
+            "type": "code",
+            "label": "Промпт",
+            "text": "Продолжи одним словом на английском. The sky is"
+          },
+          {
+            "type": "list",
+            "ordered": true,
+            "items": [
+              "Верните Reasoning effort и Verbosity в режим «Не отправлять». При необходимости смените модель до начала опыта. Включите Logprobs, очистите Top logprobs и верните Logprobs в false.",
+              "Выполните запросы с false и true. Убедитесь, что в Debug отправлены логические значения без кавычек, а top_logprobs отсутствует.",
+              "Для true скопируйте первый элемент choices[0].logprobs.content. Сохраните пробелы в token. Пересчитайте logprob в проценты и проверьте результат калькулятором в Доки."
+            ]
+          },
+          {
+            "type": "details",
+            "title": "Подсказка · где изменить параметр",
+            "open": false,
+            "blocks": [
+              {
+                "type": "link",
+                "text": "Открыть настройки · Logprobs",
+                "href": "./?page=settings&field=openai-logprobs",
+                "openBeside": "settings"
+              }
+            ]
+          },
+          {
+            "type": "paragraph",
+            "text": "Что изменилось в структуре ответа? Почему это число не измеряет достоверность утверждения?",
+            "tone": "question"
+          }
+        ]
+      },
+      {
+        "id": "top-logprobs",
+        "title": "A · Top logprobs",
+        "blocks": [
+          {
+            "type": "link",
+            "text": "Открыть Доки · Top logprobs",
+            "href": "docs.html#cc-top",
+            "openBeside": "docs"
+          },
+          {
+            "type": "code",
+            "label": "Промпт",
+            "text": "Продолжи одним словом на английском. The sky is"
+          },
+          {
+            "type": "list",
+            "ordered": true,
+            "items": [
+              "Оставьте logprobs = true. Проведите серии с top_logprobs = 1 и 3. Для сравнения используйте первую позицию с одинаковым префиксом.",
+              "Запишите выбранный token и список top_logprobs из той же позиции. Пересчитайте вероятности и сложите их без повторного учёта выбранного токена.",
+              "Выключите Logprobs. Убедитесь в предпросмотре, что top_logprobs исчез. Перед частью B верните новые параметры к исходным значениям."
+            ]
+          },
+          {
+            "type": "paragraph",
+            "text": "Всегда ли выбрано самое вероятное продолжение? Почему сумма может быть меньше 100% и чем этот опыт отличается от n = 3?",
+            "tone": "question"
+          }
+        ]
+      },
+      {
         "id": "stop-sequence",
         "title": "B · Дополнительные параметры: stop",
         "blocks": [
+          {
+            "type": "link",
+            "text": "Открыть Доки · Остановка и повторы",
+            "href": "docs.html#cc-stop",
+            "openBeside": "docs"
+          },
           {
             "type": "paragraph",
             "tone": "normal",
@@ -578,6 +805,12 @@
         "id": "lab8",
         "title": "B · Повторяемость · penalties",
         "blocks": [
+          {
+            "type": "link",
+            "text": "Открыть Доки · Остановка и повторы",
+            "href": "docs.html#cc-stop",
+            "openBeside": "docs"
+          },
           {
             "type": "paragraph",
             "tone": "normal",
@@ -611,35 +844,15 @@
         ]
       },
       {
-        "id": "lab9",
-        "title": "B · Вероятности токенов",
-        "blocks": [
-          {
-            "type": "paragraph",
-            "tone": "normal",
-            "text": "Внешний HTTP-клиент: используйте тот же Base URL и личный API key; задавайте параметр в JSON, не в тексте промпта. Сохраняйте контрольный запрос без параметра и экспериментальный с параметром. Не включайте ключ в отчёт."
-          },
-          {
-            "type": "paragraph",
-            "tone": "normal",
-            "text": "Этих полей нет в форме сайта. В отдельном клиенте отправьте «Продолжи одним словом: Небо сегодня». Сравните logprobs: false → true, не добавляя top_logprobs. Затем при logprobs: true отдельно сравните top_logprobs: 1 → 3, если LLM модель поддерживает эти значения."
-          },
-          {
-            "type": "paragraph",
-            "tone": "muted",
-            "text": "Ищите choices[0].logprobs.content[]: token, logprob, top_logprobs. Не принимайте логарифм вероятности за процент."
-          },
-          {
-            "type": "paragraph",
-            "tone": "question",
-            "text": "Какие альтернативы были у одного токена? Почему это не оценка достоверности всего ответа?"
-          }
-        ]
-      },
-      {
         "id": "lab10",
         "title": "B · Структурированный ответ",
         "blocks": [
+          {
+            "type": "link",
+            "text": "Открыть Доки · Структура и поток",
+            "href": "docs.html#cc-format",
+            "openBeside": "docs"
+          },
           {
             "type": "paragraph",
             "tone": "normal",
@@ -674,45 +887,15 @@
         ]
       },
       {
-        "id": "lab11",
-        "title": "B · Reasoning и подробность",
-        "blocks": [
-          {
-            "type": "paragraph",
-            "tone": "normal",
-            "text": "Внешний HTTP-клиент: используйте тот же Base URL и личный API key; задавайте параметр в JSON, не в тексте промпта. Сохраняйте контрольный запрос без параметра и экспериментальный с параметром. Не включайте ключ в отчёт."
-          },
-          {
-            "type": "paragraph",
-            "tone": "normal",
-            "text": "Этих настроек нет в форме сайта. Для поддерживающей их LLM модели в клиенте преподавателя сравните reasoning_effort: low → high, сохраняя одинаковый достаточный лимит токенов и остальные параметры."
-          },
-          {
-            "type": "code",
-            "label": "Промпт",
-            "text": "Три станка делают три детали за три минуты. За сколько минут шесть таких станков сделают двенадцать деталей? Дай ответ и краткое объяснение."
-          },
-          {
-            "type": "paragraph",
-            "tone": "normal",
-            "text": "Отдельно сравните verbosity: low → high при фиксированном reasoning_effort. Используйте только значения, разрешённые для выбранной LLM модели."
-          },
-          {
-            "type": "paragraph",
-            "tone": "muted",
-            "text": "Смотрите usage.completion_tokens_details.reasoning_tokens, usage.completion_tokens, длину и правильность ответа (проверка: 6 минут). Отсутствующее поле не считайте нулём."
-          },
-          {
-            "type": "paragraph",
-            "tone": "question",
-            "text": "Стали ли ответы точнее или только длиннее? Что удалось измерить?"
-          }
-        ]
-      },
-      {
         "id": "streaming",
         "title": "B · Потоковый ответ — stream",
         "blocks": [
+          {
+            "type": "link",
+            "text": "Открыть Доки · Структура и поток",
+            "href": "docs.html#cc-format",
+            "openBeside": "docs"
+          },
           {
             "type": "paragraph",
             "tone": "normal",

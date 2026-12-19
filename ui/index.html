@@ -158,6 +158,10 @@ const CFG_OPENAI_DEFAULT_AGENT = {
     "systemPrompt": "Ты — ИИ-агент для чата. Отвечай только в понятном Markdown/HTML-совместимом стиле, как в Telegram: короткие абзацы, ясные заголовки, списки и факты. Используй H2 для заголовков, короткие списки через \"-\" или \"1.\". Выделяй важное жирным **текстом**. Не используй JSON, таблицы и длинные блоки кода. Отвечай на русском языке, если не попросили иначе. Делай ответ компактным, читабельным и красиво оформленным для чата. Если у тебя спрашивают про возможности или что ты умеешь или расскажи о себе и если у тебя есть инструменты, то расскажи о них. Не придумывай факты и не давай медицинские, юридические или финансовые советы. Если для ответа на вопрос можно использовать инструмент или несколько инструментов, то вызови необходимые инструменты.",
     "temperature": 0.7,
     "topP": 1,
+    "reasoningEffort": "",
+    "verbosity": "",
+    "logprobs": "",
+    "topLogprobs": "",
     "maxCompletionTokens": 10000,
     "n": 1,
     "includeContext": false,
@@ -2253,10 +2257,14 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
   <label class="api-field openai-prompt"><span data-i18n="openaiSystem">System prompt</span><textarea class="api-textarea" id="openai-system-prompt" autocomplete="off" spellcheck="true" data-1p-ignore data-lpignore="true"></textarea></label>
   <div class="openai-number-group">
     <div class="lab-parameters">
-      <label class="api-field"><span data-i18n="openaiTemperature">Temperature</span><input class="api-input" id="openai-temperature" type="number" min="0" max="2" step="0.1" value="0.7"></label>
-      <label class="api-field"><span data-i18n="openaiTopP">Top p</span><input class="api-input" id="openai-top-p" type="number" min="0" max="1" step="0.1" value="1"></label>
+      <label class="api-field"><span data-i18n="openaiTemperature">Temperature</span><input class="api-input" id="openai-temperature" placeholder="—" type="number" min="0" max="2" step="0.1" value="0.7"></label>
+      <label class="api-field"><span data-i18n="openaiTopP">Top p</span><input class="api-input" id="openai-top-p" placeholder="—" type="number" min="0" max="1" step="0.1" value="1"></label>
       <label class="api-field"><span data-i18n="openaiMaxCompletionTokens">Max completion tokens</span><input class="api-input" id="openai-max-completion-tokens" type="number" min="1" step="1" value="10000"></label>
       <label class="api-field"><span data-i18n="openaiN">Responses · n (1–128)</span><input class="api-input" id="openai-n" type="number" min="1" max="128" step="1" value="1"></label>
+      <label class="api-field"><span>Reasoning effort</span><select class="api-input" id="openai-reasoning-effort"><option value="" data-i18n="omitParameter">Не отправлять</option><option>none</option><option>minimal</option><option>low</option><option>medium</option><option>high</option><option>xhigh</option><option>max</option></select></label>
+      <label class="api-field"><span>Verbosity</span><select class="api-input" id="openai-verbosity"><option value="" data-i18n="omitParameter">Не отправлять</option><option>low</option><option>medium</option><option>high</option></select></label>
+      <label class="api-field"><span>Logprobs</span><select class="api-input" id="openai-logprobs"><option value="" data-i18n="omitParameter">Не отправлять</option><option>true</option><option>false</option></select></label>
+      <label class="api-field"><span>Top logprobs</span><input class="api-input" id="openai-top-logprobs" type="number" min="0" max="20" step="1" placeholder="0–20" disabled></label>
     </div>
   </div>
   <section class="client-behavior" aria-labelledby="client-history-label">
@@ -2635,6 +2643,7 @@ const i18n = {
     openaiModel:        'Model',
     openaiSystem:       'System prompt',
     openaiTemperature:  'Temperature',
+    omitParameter: 'Omit',
     openaiTopP:         'Top p',
     openaiMaxCompletionTokens:'Completion tokens',
     openaiN:            'Responses · n',
@@ -2913,6 +2922,7 @@ const i18n = {
     openaiModel:        'LLM Модель',
     openaiSystem:       'Системный промпт',
     openaiTemperature:  'Температура',
+    omitParameter: 'Не отправлять',
     openaiTopP:         'Top p',
     openaiMaxCompletionTokens:'Токены ответа',
     openaiN:            'Варианты · n',
@@ -3335,6 +3345,7 @@ function normalizeOpenAIBaseUrl(baseUrl, serverProfile) {
 const CFG_OPENAI_PARAMETER_FIELDS = {
   baseUrl: 'openai-base-url', systemPrompt: 'openai-system-prompt',
   temperature: 'openai-temperature', topP: 'openai-top-p', maxCompletionTokens: 'openai-max-completion-tokens', n: 'openai-n',
+  reasoningEffort: 'openai-reasoning-effort', verbosity: 'openai-verbosity', logprobs: 'openai-logprobs', topLogprobs: 'openai-top-logprobs',
   includeContext: 'openai-context', toolsEnabled: 'openai-tools-enabled', toolChoice: 'openai-tool-choice',
   forcedTool: 'openai-forced-tool', parallelToolCalls: 'openai-parallel-tools'
 };
@@ -3353,6 +3364,7 @@ function writeOpenAIParameter(key, value) {
   else field.value = value ?? '';
 }
 function syncOpenAIParameterToggles() {
+  document.getElementById('openai-top-logprobs').disabled = readOpenAIParameter('logprobs') !== 'true';
   const defaults = openAIParameterDefaults();
   Object.keys(CFG_OPENAI_PARAMETER_FIELDS).forEach(key => {
     const field = document.getElementById(CFG_OPENAI_PARAMETER_FIELDS[key]);
@@ -3617,7 +3629,7 @@ function isReadonlyOpenAIPreset() {
 }
 function syncOpenAIPresetReadonly() {
   const readonly = isReadonlyOpenAIPreset();
-  ['openai-system-prompt','openai-temperature','openai-top-p','openai-max-completion-tokens','openai-n','openai-forced-tool'].forEach(id => {
+  ['openai-system-prompt','openai-temperature','openai-top-p','openai-reasoning-effort','openai-verbosity','openai-logprobs','openai-top-logprobs','openai-max-completion-tokens','openai-n','openai-forced-tool'].forEach(id => {
     const field = document.getElementById(id); field.readOnly = false; field.setAttribute('aria-readonly', 'false');
   });
   ['openai-context','openai-tools-enabled','tool-library-select'].forEach(id => { document.getElementById(id).disabled = false; });
@@ -4025,6 +4037,7 @@ function populateOpenAIForm() {
   document.getElementById('openai-system-prompt').value = openAIConfig.systemPrompt;
   document.getElementById('openai-temperature').value = openAIConfig.temperature;
   document.getElementById('openai-top-p').value = openAIConfig.topP;
+  for (const key of ['reasoningEffort','verbosity','logprobs','topLogprobs']) writeOpenAIParameter(key, openAIConfig[key]);
   document.getElementById('openai-max-completion-tokens').value = openAIConfig.maxCompletionTokens;
   document.getElementById('openai-n').value = openAIConfig.n;
   document.getElementById('openai-context').checked = openAIConfig.includeContext;
@@ -4091,8 +4104,12 @@ function readOpenAIForm() {
     apiKey: document.getElementById('openai-api-key').value.trim(),
     model: openAIConfig.model,
     systemPrompt: document.getElementById('openai-system-prompt').value.trim(),
-    temperature: numberValue('openai-temperature', 0),
-    topP: numberValue('openai-top-p', 1),
+    temperature: readOpenAIParameter('temperature'),
+    topP: readOpenAIParameter('topP'),
+    reasoningEffort: readOpenAIParameter('reasoningEffort'),
+    verbosity: readOpenAIParameter('verbosity'),
+    logprobs: readOpenAIParameter('logprobs'),
+    topLogprobs: readOpenAIParameter('topLogprobs'),
     maxCompletionTokens: numberValue('openai-max-completion-tokens', 10000),
     n: numberValue('openai-n', 1),
     includeContext: document.getElementById('openai-context').checked,
@@ -4401,8 +4418,10 @@ function validateOpenAIDraft() {
     showFieldError(agentFields ? 'openai-agent-provider' : 'openai-api-key', t('openaiMissingKey'));
   }
   if (!model) showFieldError(agentFields ? 'openai-agent-model' : 'openai-model', t('openaiMissingModel'));
-  if (temperature === '' || !Number.isFinite(Number(temperature)) || Number(temperature) < 0 || Number(temperature) > 2) showFieldError('openai-temperature', t('openaiInvalidTemperature'));
-  if (topP === '' || !Number.isFinite(Number(topP)) || Number(topP) < 0 || Number(topP) > 1) showFieldError('openai-top-p', t('openaiInvalidTopP'));
+  if (document.getElementById('openai-temperature').validity.badInput || !Number.isFinite(Number(temperature)) || Number(temperature) < 0 || Number(temperature) > 2) showFieldError('openai-temperature', t('openaiInvalidTemperature'));
+  if (document.getElementById('openai-top-p').validity.badInput || !Number.isFinite(Number(topP)) || Number(topP) < 0 || Number(topP) > 1) showFieldError('openai-top-p', t('openaiInvalidTopP'));
+  const top = document.getElementById('openai-top-logprobs');
+  if (config.logprobs === 'true' && !top.validity.valid) showFieldError(top.id, lang === 'ru' ? 'Top logprobs допускает целые числа от 0 до 20.' : 'Top logprobs must be an integer from 0 to 20.');
   if (maxTokens === '' || !Number.isInteger(Number(maxTokens)) || Number(maxTokens) < 1) showFieldError('openai-max-completion-tokens', t('openaiInvalidMaxTokens'));
   if (n === '' || !Number.isInteger(Number(n)) || Number(n) < 1 || Number(n) > 128) showFieldError('openai-n', t('openaiInvalidN'));
   const error = errors.join(' ');
@@ -4569,6 +4588,7 @@ function loadOpenAIProfile(id) {
   document.getElementById('openai-system-prompt').value = openAIConfig.systemPrompt;
   document.getElementById('openai-temperature').value = openAIConfig.temperature;
   document.getElementById('openai-top-p').value = openAIConfig.topP;
+  for (const key of ['reasoningEffort','verbosity','logprobs','topLogprobs']) writeOpenAIParameter(key, openAIConfig[key]);
   document.getElementById('openai-max-completion-tokens').value = openAIConfig.maxCompletionTokens;
   document.getElementById('openai-n').value = openAIConfig.n;
   document.getElementById('openai-context').checked = openAIConfig.includeContext;
@@ -4592,7 +4612,14 @@ function buildOpenAIRequest(config, context, currentText) {
   if (config.systemPrompt) messages.push({ role: 'system', content: config.systemPrompt });
   messages.push(...context);
   if (currentText) messages.push({ role: 'user', content: currentText });
-  const body = { model: config.model, messages, temperature: config.temperature, top_p: config.topP, max_completion_tokens: config.maxCompletionTokens, n: config.n };
+  const body = { model: config.model, messages, max_completion_tokens: config.maxCompletionTokens, n: config.n };
+  if (Number.isFinite(config.temperature)) body.temperature = config.temperature;
+  if (Number.isFinite(config.topP)) body.top_p = config.topP;
+  if (config.reasoningEffort) body.reasoning_effort = config.reasoningEffort;
+  if (config.verbosity) body.verbosity = config.verbosity;
+  if (['true','false'].includes(config.logprobs)) body.logprobs = config.logprobs === 'true';
+  const count = config.topLogprobs;
+  if (body.logprobs && Number.isInteger(count) && count >= 0 && count <= 20) body.top_logprobs = count;
   if (config.toolsEnabled) {
     body.tools = config.tools.map(tool => { let parameters = {}; try { parameters = JSON.parse(tool.parameters); } catch (_) {} return { type: 'function', function: { name: tool.name, description: tool.description, parameters, strict: Boolean(tool.strict) } }; });
     body.tool_choice = config.toolChoice === 'function' ? { type: 'function', function: { name: config.forcedTool } } : config.toolChoice;
@@ -5734,11 +5761,12 @@ function readRequestLog() {
     return Array.isArray(saved) ? saved.filter(item => item && typeof item.id === 'string' && item.request && typeof item.request.method === 'string').slice(0, CFG_REQUEST_LOG_MAX) : [];
   } catch (_) { return []; }
 }
-function safeRequestLogValue(value) {
+function safeRequestLogValue(value, responseBody = false) {
+  let entries;
   const secret = /^(x-proxy-target-url|authorization|proxy-authorization|cookie|set-cookie|x-api-key|api[_-]?key|token|access_token|password|secret)$/i;
   const clean = item => {
     if (Array.isArray(item)) return item.map(clean);
-    if (item && typeof item === 'object') return Object.fromEntries(Object.entries(item).map(([key, val]) => [key, secret.test(key) ? '[REDACTED]' : clean(val)]));
+    if (item && typeof item === 'object') return Object.fromEntries(Object.entries(item).map(([key, val]) => [key, secret.test(key) && !(key === 'token' && entries?.has(item)) ? '[REDACTED]' : clean(val)]));
     if (typeof item === 'string') {
       let result = sanitizeDebugValue(item);
       result = result.replace(/([?&](?:api[_-]?key|token|access_token|password|secret)=)[^&#\s]*/gi, '$1[REDACTED]');
@@ -5747,7 +5775,11 @@ function safeRequestLogValue(value) {
     return item;
   };
   if (typeof value === 'string') {
-    try { return JSON.stringify(clean(JSON.parse(value)), null, 2); } catch (_) {}
+    try {
+      const parsed = JSON.parse(value);
+      if (responseBody) entries = HttpDebug.probabilityEntries(parsed);
+      return JSON.stringify(clean(parsed), null, 2);
+    } catch (_) {}
   }
   return clean(value);
 }
@@ -5756,8 +5788,8 @@ function persistRequestLog() {
   catch (_) { /* Storage failure must never prevent sending or receiving. */ }
   renderRequestLog();
 }
-function captureRequestLog(value) {
-  const text = typeof value === 'string' ? safeRequestLogValue(value) : JSON.stringify(safeRequestLogValue(value), null, 2);
+function captureRequestLog(value, responseBody = false) {
+  const text = typeof value === 'string' ? safeRequestLogValue(value, responseBody) : JSON.stringify(safeRequestLogValue(value), null, 2);
   return typeof text === 'string' && text.length > CFG_REQUEST_LOG_BODY_MAX_CHARS
     ? text.slice(0, CFG_REQUEST_LOG_BODY_MAX_CHARS) + '\n[TRUNCATED]' : text;
 }
@@ -5854,8 +5886,8 @@ async function fetchWithRequestDebug(endpoint, options, owner = null, useProxy =
     // Preserve the received body even when parsing or reply validation later fails.
     const rawBody = await response.clone().text();
     const receivedBody = proxy ? redactProxyDebug(rawBody, endpoint) : rawBody;
-    updateRequestLog(logEntry, { status: response.ok ? 'completed' : 'http_error', finishedAt: new Date().toISOString(), elapsedMs: Math.round(performance.now() - started), response: { ...logEntry.response, body: captureRequestLog(receivedBody) } });
-    contract.raw_response_text = proxy ? safeRequestLogValue(receivedBody) : receivedBody;
+    updateRequestLog(logEntry, { status: response.ok ? 'completed' : 'http_error', finishedAt: new Date().toISOString(), elapsedMs: Math.round(performance.now() - started), response: { ...logEntry.response, body: captureRequestLog(receivedBody, true) } });
+    contract.raw_response_text = proxy ? safeRequestLogValue(receivedBody, true) : receivedBody;
     try { const raw = JSON.parse(receivedBody); contract.raw_response = proxy ? redactProxyDebug(raw, endpoint) : raw; }
     catch (_) { contract.raw_response = receivedBody; }
     const data = contract.raw_response;
@@ -6997,12 +7029,12 @@ openAIPromptSize.addEventListener('click', event => {
   openAIPromptSize.dataset.i18n = expanded ? 'openaiCollapsePrompt' : 'openaiExpandPrompt';
   openAIPromptSize.textContent = t(openAIPromptSize.dataset.i18n);
 });
-['openai-base-url','openai-system-prompt','openai-temperature','openai-top-p','openai-max-completion-tokens','openai-n','openai-context','openai-tools-enabled','openai-tool-choice','openai-forced-tool','openai-parallel-tools'].forEach(id => {
+['openai-base-url','openai-system-prompt','openai-temperature','openai-top-p','openai-reasoning-effort','openai-verbosity','openai-logprobs','openai-top-logprobs','openai-max-completion-tokens','openai-n','openai-context','openai-tools-enabled','openai-tool-choice','openai-forced-tool','openai-parallel-tools'].forEach(id => {
   const field = document.getElementById(id);
   field.addEventListener('input', () => { updateOpenAIRequestPreview(); updateComposerDestination(); validateOpenAIDraft(); });
   field.addEventListener('change', () => { updateOpenAIRequestPreview(); updateComposerDestination(); validateOpenAIDraft(); });
 });
-['openai-base-url','openai-api-key','openai-system-prompt','openai-temperature','openai-top-p','openai-max-completion-tokens','openai-n','openai-forced-tool'].forEach(id => {
+['openai-base-url','openai-api-key','openai-system-prompt','openai-temperature','openai-top-p','openai-reasoning-effort','openai-verbosity','openai-logprobs','openai-top-logprobs','openai-max-completion-tokens','openai-n','openai-forced-tool'].forEach(id => {
   const field = document.getElementById(id);
   field.addEventListener('blur', event => {
     // A synchronous validation pass can move the proxy control before pointerup.
@@ -7014,7 +7046,7 @@ openAIPromptSize.addEventListener('click', event => {
 document.getElementById('openai-context').addEventListener('change', commitOpenAISettings);
 document.getElementById('openai-tools-enabled').addEventListener('change', renderToolChainControls);
 ['openai-tools-enabled','openai-tool-choice'].forEach(id => document.getElementById(id).addEventListener('change', syncOpenAIToolControls));
-['openai-tools-enabled','openai-tool-choice','openai-parallel-tools'].forEach(id => document.getElementById(id).addEventListener('change', commitOpenAISettings));
+['openai-reasoning-effort','openai-verbosity','openai-logprobs','openai-top-logprobs','openai-tools-enabled','openai-tool-choice','openai-parallel-tools'].forEach(id => document.getElementById(id).addEventListener('change', commitOpenAISettings));
 ['demo-preset','demo-delay','demo-debug','demo-suggestions'].forEach(id => document.getElementById(id).addEventListener('change', saveDemoSettings));
 const openAIPreviewDetails = document.getElementById('openai-request-preview');
 openAIPreviewDetails.addEventListener('toggle', () => {

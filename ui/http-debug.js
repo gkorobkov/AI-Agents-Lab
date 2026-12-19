@@ -2,9 +2,25 @@
 (() => {
   const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n;};
   const credentialName=name=>/^(?:authorization|proxyauthorization|cookie|setcookie|(?:x|openai|qdrant)?apikey|(?:x)?(?:access|refresh|id|auth|bearer|session|csrf|xsrf|authenticity)?token|(?:client|apikey)?secret|password|passwd|privatekey|sessionid|xproxytargeturl)$/i.test(name.replace(/[-_]/g,''));
-  const clean=value=>{
-    if(Array.isArray(value))return value.map(clean);
-    if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,credentialName(k)?'[REDACTED]':clean(v)]));
+  // Only Chat Completions probability entries use token as generated text.
+  function probabilityEntries(body) {
+    const entries = new WeakSet();
+    const add = item => {
+      if (typeof item?.token === 'string' && Number.isFinite(item.logprob)) entries.add(item);
+    };
+    if (Array.isArray(body?.choices)) for (const choice of body.choices) {
+      const content = choice?.logprobs?.content;
+      if (!Array.isArray(content)) continue;
+      for (const item of content) {
+        add(item);
+        if (Array.isArray(item?.top_logprobs)) item.top_logprobs.forEach(add);
+      }
+    }
+    return entries;
+  }
+  const clean=(value,entries)=>{
+    if(Array.isArray(value))return value.map(item=>clean(item,entries));
+    if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,credentialName(k) && !(k==='token' && entries?.has(value))?'[REDACTED]':clean(v,entries)]));
     return typeof value==='string'?value.replace(/([?&])([^=&#\s]+)=([^&#\s]*)/g,(part,separator,key)=>{
       let name=key;
       try{name=decodeURIComponent(name);}catch(_){}
@@ -34,7 +50,7 @@
       try{body=JSON.parse(body);}catch(_){}
     }
     const hasBody=kind==='response'?body!==undefined&&body!=='':!['GET','HEAD'].includes(String(request.method).toUpperCase())&&body!=null;
-    const safeBody=hasBody?clean(body??null):null;
+    const safeBody=hasBody?clean(body??null,kind==='response'?probabilityEntries(body):undefined):null;
     if(hasBody&&kind==='request'&&showChatSessionId&&typeof body?.sessionId==='string'&&Object.hasOwn(body,'sessionId')){
       safeBody.sessionId=body.sessionId;
     }
@@ -152,5 +168,5 @@
     },anchor,{openOnHover:false,persistOnScroll:true});
     return {refresh,reset,open};
   }
-  window.HttpDebug={record,clean,attachLog};
+  window.HttpDebug={record,clean,attachLog,probabilityEntries};
 })();

@@ -2,7 +2,7 @@
 (() => {
   const $=id=>document.getElementById(id),copy=value=>value===undefined?undefined:JSON.parse(JSON.stringify(value));
   if(!openAIFormInitialized)populateOpenAIForm();
-  const fields={systemPrompt:'openai-system-prompt',temperature:'openai-temperature',topP:'openai-top-p',maxCompletionTokens:'openai-max-completion-tokens',n:'openai-n',includeContext:'openai-context',toolsEnabled:'openai-tools-enabled',toolChoice:'openai-tool-choice',forcedTool:'openai-forced-tool',parallelToolCalls:'openai-parallel-tools'};
+  const {baseUrl: _connection, ...fields} = CFG_OPENAI_PARAMETER_FIELDS;
   const keys=[...Object.keys(fields),'tools'];
   const pick=config=>({...Object.fromEntries(keys.map(key=>[key,copy(config[key])])),parameterDefaults:Object.fromEntries(Object.keys(fields).filter(key=>config.parameterDefaults?.[key]!==undefined).map(key=>[key,copy(config.parameterDefaults[key])])),parameterOverrides:Object.fromEntries(Object.keys(fields).filter(key=>config.parameterOverrides?.[key]!==undefined).map(key=>[key,copy(config.parameterOverrides[key])]))});
   let agents=[];

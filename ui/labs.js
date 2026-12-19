@@ -79,7 +79,7 @@
           });
         } else if (!string(block.text)) fail('Неверный текст задания.');
       } else if (block.type === 'link') {
-        if (!string(block.text, 3000) || !string(block.href, 2000) || new URL(block.href, location.href).origin !== location.origin || ![undefined, 'help', 'chat', 'settings', 'labs', 'tools', 'mcp'].includes(block.openBeside)) fail('Неверная ссылка в задании.');
+        if (!string(block.text, 3000) || !string(block.href, 2000) || new URL(block.href, location.href).origin !== location.origin || ![undefined, 'help', 'chat', 'settings', 'docs', 'labs', 'tools', 'mcp'].includes(block.openBeside)) fail('Неверная ссылка в задании.');
       } else if (block.type === 'code') {
         if (!string(block.text) || (block.label !== undefined && !string(block.label, 200))) fail('Неверный блок кода.');
       } else if (block.type === 'list') {
@@ -235,7 +235,7 @@
         const list = node(block.ordered ? 'ol' : 'ul'); block.items.forEach(item => list.append(node('li', item))); container.append(list);
       }
       if (block.type === 'details') {
-        const details = node('details'); details.open = true; details.append(node('summary', block.title)); renderBlocks(details, block.blocks); container.append(details);
+        const details = node('details'); details.open = block.open !== false; details.append(node('summary', block.title)); renderBlocks(details, block.blocks); container.append(details);
       }
       if (block.type === 'code') {
         const box = node('div', undefined, 'copybox'); const bar = node('div', block.label || labText('example'), 'copybar');
