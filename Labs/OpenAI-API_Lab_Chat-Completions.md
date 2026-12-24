@@ -129,22 +129,16 @@ Endpoint:
 POST https://api.openai.com/v1/chat/completions
 ```
 
-Минимальный рабочий `curl`:
+Пример тела запроса в Debug после отправки сообщения в Чате AI Agents Lab:
 
-```bash
-curl https://api.openai.com/v1/chat/completions \
-  -H "Content-Type: application/json" \
-  -H "Authorization: Bearer $OPENAI_API_KEY" \
-  -d '{
-    "model": "gpt-5.4",
-    "messages": [
-      {
-        "role": "user",
-        "content": "Объясни REST API одним предложением."
-      }
-    ]
-  }'
+```json
+{
+  "model": "gpt-5.4",
+  "messages": [{"role":"user","content":"Объясни REST API одним предложением."}]
+}
 ```
+
+В настройках ИИ-агента раскройте «Дополнительные параметры генерации». Введите маркеры остановки по одному на строку. Для проверки штрафов меняйте по одному значению. В режиме `json_schema` вставьте только схему объекта. Для потока выберите Stream → true, затем Include usage → true. В Debug сравните события SSE с собранным ответом. После каждой серии очистите изменённые поля и выберите «Не отправлять» в списках.
 
 Именно такую структуру — `model + messages` — показывает текущий официальный пример OpenAI. ([OpenAI Developers][1])
 

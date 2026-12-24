@@ -1,6 +1,13 @@
 // Field explanations follow the form's limits; provider/model support can differ.
 (() => {
   const help = {
+    'openai-include-usage': ['При true запросите статистику в конце потока. Если модель отклоняет stream_options, выберите «Не отправлять».', 'Request final usage with true. Choose Omit if the model rejects stream_options.'],
+    'openai-stream': ['true — получать ответ по частям. В Debug сравните события SSE и собранный ответ. false — обычный JSON.', 'true displays incoming text. Compare SSE events with the assembled response in Debug. false requests one JSON response.'],
+    'openai-json-schema': ['Вставьте только схему объекта. Укажите все свойства в required и задайте additionalProperties: false. Имя result и strict: true добавятся автоматически.', 'Paste only the object schema. Require all properties and set additionalProperties to false. The app supplies name result and strict true.'],
+    'openai-response-format': ['text — обычный ответ, json_object — объект JSON, json_schema — строгая схема. Попросите вернуть JSON и уберите противоречащие инструкции.', 'Choose text, a JSON object or a strict schema. Request JSON explicitly and remove conflicting instructions.'],
+    'openai-presence-penalty': ['Штраф за сам факт появления токена. Положительные значения поощряют новую лексику. Очистите для пропуска.', 'Penalize a token once if present. Positive values encourage new vocabulary. Clear to omit.'],
+    'openai-frequency-penalty': ['Штраф за каждое появление токена. При 0.5 три появления дают штраф 1.5. Очистите для пропуска.', 'Penalty per occurrence. At 0.5 three occurrences cost 1.5. Clear to omit.'],
+    'openai-stop': ['До четырёх маркеров, по одному на строке, без кавычек. Пустые строки пропускаются, пробелы значимы. Очистите поле для контроля.', 'Enter up to four markers, one per line without quotes. Blank lines are ignored, spaces count. Clear to omit.'],
     'openai-profile-select': ['Профиль хранит подключение и параметры генерации. Default использует исходное значение профиля, Custom — ваше. Эти переключатели определяют, какое значение попадёт в следующий запрос. Clone создаёт отдельную копию профиля.', 'A saved connection and generation setup. Default / Custom compares the original value with yours and sends the selected value. The toggle is disabled while values match. Clone copies a profile; the pencil renames your own profile.'],
     'openai-profile-name': ['Название помогает найти профиль в списке. Оно не отправляется LLM модели.', 'Profile label, up to 32 characters. Helps identify settings; not sent to the model.'],
     'openai-base-url': ['Адрес сервера, которому приложение отправит запрос к LLM модели. Сервер должен поддерживать Chat Completions. Для прямого запроса из браузера сервер должен разрешать CORS.', 'OpenAI-compatible server address. Chooses the request destination; direct browser calls need Chat Completions and CORS support.'],
@@ -36,6 +43,13 @@
     body: ['Шаблон JSON-тела для POST. {{name}} заменяется значением аргумента из вызова LLM модели. Если шаблон пустой, приложение собирает тело из списка связанных HTTP-параметров. GET этот шаблон не использует.', 'Optional POST JSON body template with {{arguments}}. Overrides the mapped fields. Leave empty to build JSON automatically.']
   };
   const paths = {
+    'openai-include-usage':'stream_options.include_usage',
+    'openai-stream':'stream',
+    'openai-json-schema':'response_format.json_schema.schema',
+    'openai-response-format':'response_format.type',
+    'openai-presence-penalty':'presence_penalty',
+    'openai-frequency-penalty':'frequency_penalty',
+    'openai-stop':'stop',
     'openai-profile-select':'Настройка приложения · профиль (не передаётся в JSON запроса)',
     'openai-profile-name':'Настройка приложения · название профиля (не передаётся в JSON запроса)',
     'openai-base-url':'HTTP · URL запроса',
