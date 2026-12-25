@@ -75,7 +75,7 @@
     if (!tool.libraryId) return tool;
     // Preserve legacy local edits by migrating them to an independent copy.
     if ((tool.libraryOverrides || []).some(key=>key !== 'name:0')) {
-      const copy=clone(tool); copy.librarySourceId=copy.libraryId;
+      const copy=clone(tool); copy.librarySourceId=copy.libraryId; copy.librarySourceTitle=get(copy.libraryId)?.title || copy.libraryTitle || copy.libraryId;
       for(const key of ['libraryId','libraryTitle','libraryBase','libraryOverrides']) delete copy[key];
       return copy;
     }

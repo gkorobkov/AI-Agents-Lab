@@ -22,7 +22,7 @@ const AgentJSON = (() => {
     }
     if (draft.toolChoice !== 'function') agent.forcedTool = draft.forcedTool;
     // Tool credentials live in local credential slots. Never copy their values.
-    agent.bindings = draft.tools.map(({http,adapter,mcp,libraryId,libraryTitle,libraryBase,libraryOverrides,librarySourceId}) => ({http,adapter,mcp,libraryId,libraryTitle,libraryBase,libraryOverrides,librarySourceId}));
+    agent.bindings = draft.tools.map(({http,adapter,mcp,libraryId,libraryTitle,libraryBase,libraryOverrides,librarySourceId,librarySourceTitle}) => ({http,adapter,mcp,libraryId,libraryTitle,libraryBase,libraryOverrides,librarySourceId,librarySourceTitle}));
     const result = {version:1,agent,request};
     const keys = allOpenAIProfiles().map(p=>openAIProviderKey(p.id)).filter(k=>k && k.length >= 8);
     if (JSON.stringify(sanitizeDebugValue(result,keys)) !== JSON.stringify(result)) {
@@ -64,11 +64,11 @@ const AgentJSON = (() => {
       const f = entry?.function;
       requireType(entry?.type==='function' && typeof f?.name==='string' && /^[a-zA-Z0-9_-]{1,64}$/.test(f.name) && object(f.parameters) &&
         typeof f.description==='string' && typeof f.strict==='boolean','tools['+i+']');
-      const {http,adapter,mcp,libraryId,libraryTitle,libraryBase,libraryOverrides,librarySourceId} = a.bindings?.[i] ?? {};
+      const {http,adapter,mcp,libraryId,libraryTitle,libraryBase,libraryOverrides,librarySourceId,librarySourceTitle} = a.bindings?.[i] ?? {};
       if (mcp) McpLibrary.validate(mcp.server);
       if (libraryOverrides) requireType(Array.isArray(libraryOverrides),'libraryOverrides');
       if (http) requireType(object(http) && typeof http.url==='string' && Array.isArray(http.mappings) && http.mappings.every(object),'http');
-      return {http,adapter,mcp,libraryId,libraryTitle,libraryBase,libraryOverrides,librarySourceId,name:f.name,description:f.description,strict:f.strict,parameters:JSON.stringify(f.parameters,null,2)};
+      return {http,adapter,mcp,libraryId,libraryTitle,libraryBase,libraryOverrides,librarySourceId,librarySourceTitle,name:f.name,description:f.description,strict:f.strict,parameters:JSON.stringify(f.parameters,null,2)};
     });
     for (const [key,id] of Object.entries(CFG_OPENAI_PARAMETER_FIELDS)) {
       if (key==='baseUrl') continue;

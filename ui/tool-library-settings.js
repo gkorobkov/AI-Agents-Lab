@@ -48,9 +48,14 @@
   window.decorateLibraryTool = (row,tool) => {
     if (!tool.libraryId) {
       if (!tool.librarySourceId) return;
+      const source=ToolLibrary.get(tool.librarySourceId);
+      const sourceTitle=source?.title || tool.librarySourceTitle || tool.librarySourceId;
+      const origin=document.createElement('div'); origin.className='api-note';
+      origin.textContent=text('Название в библиотеке: ','Library title: ')+sourceTitle;
+      row.querySelector('.tool-definition-body').prepend(origin);
       const restore=document.createElement('button'); restore.type='button'; restore.className='library-detach-action';
-      restore.textContent=text('Удалить копию и восстановить из библиотеки','Delete copy and restore from library');
-      restore.disabled=!ToolLibrary.get(tool.librarySourceId);
+      restore.textContent=text('Удалить копию и восстановить «'+sourceTitle+'» из библиотеки','Delete copy and restore “'+sourceTitle+'” from library');
+      restore.disabled=!source;
       restore.onclick=async()=>{
         if(!await AppDialog.remove(text('Удалить локальные изменения и восстановить инструмент из библиотеки?','Discard local changes and restore the library tool?')) || !row.isConnected) return;
         const record=ToolLibrary.get(tool.librarySourceId);
@@ -67,7 +72,7 @@
     const summary=document.createElement('summary'); summary.textContent=text('Посмотреть поля','Inspect fields');
     body.before(editor); editor.append(summary,body);
     const intro=document.createElement('div'); intro.className='library-tool-intro';
-    const title=document.createElement('strong'); title.textContent=tool.libraryTitle || tool.libraryId;
+    const title=document.createElement('strong'); title.textContent=text('Название в библиотеке: ','Library title: ')+(ToolLibrary.get(tool.libraryId)?.title || tool.libraryTitle || tool.libraryId);
     const info=document.createElement('p'); info.textContent=text('Связь с инструментом из библиотеки. Изменения применяются автоматически. Для редактирования создайте копию.','Linked library tool. Changes apply automatically. Create a copy to edit.');
     const description=document.createElement('div');
     description.className='library-description';
@@ -99,6 +104,7 @@
     detach.onclick=()=>{
       const tools=readOpenAIForm().tools, index=[...document.querySelectorAll('.tool-definition')].indexOf(row);
       tools[index].librarySourceId=tool.libraryId;
+      tools[index].librarySourceTitle=ToolLibrary.get(tool.libraryId)?.title || tool.libraryTitle || tool.libraryId;
       for(const key of ['libraryId','libraryTitle','libraryBase','libraryOverrides']) delete tools[index][key];
       renderOpenAITools(tools); onOpenAIToolDraftChange(); commitOpenAISettings();
     };
