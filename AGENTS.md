@@ -157,3 +157,11 @@ Recent commits use short imperative summaries such as `add favicon`, `update sys
 - Keep incompletely configured agents selectable in both chat menus. Use subtle muted text and a setup hint. Highlight the visible compact selector for field links and errors.
 - Reuse the same edit and Debug symbols in Chat, Lab 1 and Help. Show the real controls on first mention, explain that editing a field enables Default / Custom, and keep both guides synchronized with the interface.
 - Export the selected agent with its unmodified request preview, separate local settings and provider name. Never export provider credentials or chat history. Import as a new agent and show an unresolved provider name on the invalid selector.
+
+## Help, Docs and Labs
+
+- Help is the complete interface reference. Describe every control, icon and field, where to find it, what it does, when to use it and what changes after interaction. Keep examples consistent with the actual UI.
+- Docs teaches API concepts, request and response formats, parameters and behavior with examples. Keep site-specific instructions in Help.
+- Labs connect the two through practical exercises. Give short UI directions and link to the relevant Docs section for theory. Link to Help for detailed control instructions. Keep independent exercises focused on the task.
+- At the first mention of a UI element, including in preparation, show the actual icon or control label and briefly explain where it is, why it is needed and what to do. Reuse shared components. Provide a working link that reveals and highlights the visible control where applicable. Verify the first occurrence in reading order.
+- Lab step numbers belong to their headings and inherit the same typeface, size, weight and color in every theme.

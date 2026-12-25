@@ -430,7 +430,15 @@
         const reveal = () => {
           if (!slots.includes('settings')) return;
           const target = document.getElementById(options.field);
-          api.highlightField(target?.tagName === 'DETAILS' ? target.querySelector('summary') : options.field);
+          if (target?.id === 'openai-request-preview') {
+            target.open = true;
+            const summary = target.querySelector('summary');
+            api.highlightField(summary, {scroll:false});
+            // Show the preview contents along with the heading, even in a short split panel.
+            summary.scrollIntoView({block:'start',inline:'nearest',behavior:'instant'});
+          } else {
+            api.highlightField(target?.tagName === 'DETAILS' ? target.querySelector('summary') : options.field);
+          }
         };
         if (localStorage.getItem('n8n_consent') !== '1') document.addEventListener('app:consent',reveal,{once:true});
         else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',reveal,{once:true});

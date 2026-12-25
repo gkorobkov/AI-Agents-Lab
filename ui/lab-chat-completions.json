@@ -130,7 +130,25 @@
       },
       {
         "type": "paragraph",
-        "text": "Оставьте Stop sequences, Frequency penalty и Presence penalty пустыми. Для Response format и Stream выберите «Не отправлять». Зависимые поля JSON Schema и Include usage скрываются. Проверьте отсутствие дополнительных параметров в предпросмотре. Ноль и false передаются явно."
+        "text": "Оставьте Stop sequences, Frequency penalty и Presence penalty пустыми. Для Response format и Stream выберите «Не отправлять». Зависимые поля JSON Schema и Include usage скрываются. Ноль и false передаются явно."
+      },
+      {
+        "type": "paragraph",
+        "text": "Внизу настроек агента, под «Tools / function calling», нажмите строку «Предпросмотр запроса». Здесь до отправки можно проверить адрес и параметры. В разделе «Тело JSON» убедитесь, что stop, frequency_penalty и presence_penalty отсутствуют."
+      },
+      {
+        "type": "link",
+        "text": "Открыть Предпросмотр запроса →",
+        "href": "./?page=settings&field=openai-request-preview",
+        "openBeside": "settings",
+        "icon": "settings"
+      },
+      {
+        "type": "link",
+        "text": "Открыть Помощь · как читать предпросмотр →",
+        "href": "documentation.html#request-preview-guide",
+        "openBeside": "help",
+        "icon": "help"
       },
       {
         "type": "paragraph",
@@ -252,6 +270,13 @@
             "icon": "settings"
           },
           {
+            "type": "link",
+            "text": "Открыть Предпросмотр запроса →",
+            "href": "./?page=settings&field=openai-request-preview",
+            "openBeside": "settings",
+            "icon": "settings"
+          },
+          {
             "type": "list",
             "ordered": true,
             "items": [
@@ -303,7 +328,7 @@
           },
           {
             "type": "link",
-            "text": "Предпросмотр запроса →",
+            "text": "Открыть Предпросмотр запроса →",
             "href": "./?page=settings&field=openai-request-preview",
             "openBeside": "settings",
             "icon": "settings"
@@ -311,7 +336,7 @@
           {
             "type": "paragraph",
             "tone": "normal",
-            "text": "Выключите историю. В настройках агента раскройте «Предпросмотр запроса». Здесь видны адрес и параметры будущего запроса. После отправки сравните их с фактическим JSON под ответом в чате."
+            "text": "Выключите историю. Откройте «Предпросмотр запроса» под «Tools / function calling» в настройках агента. Сверьте адрес, затем найдите model и temperature в разделе «Тело JSON». Сам запрос ещё не отправлен."
           },
           {
             "type": "code",
@@ -326,8 +351,8 @@
               "Под своим сообщением нажмите «Редактировать». Карандаш вернёт текст в поле ввода. Замените «одним предложением» на «тремя предложениями» и отправьте ещё раз. Оба ответа останутся в чате.",
               "Нажмите или коснитесь полоски «Debug» под ответом, чтобы раскрыть один обмен. Кнопка «Дебаг» в верхней панели меняет вид сразу для всех ответов. Нажимайте её до нужного режима — «Дебаг раскрыт», «Только полоска дебага» или «Дебаг скрыт».",
               "В строке «Debug» найдите OpenAI API, метод POST и адрес запроса. Для NeuralDeep это https://api.neuraldeep.ru/v1/chat/completions. В сводке запишите «Статус», HTTP и «Время ответа» для каждого запуска.",
-              "Раскройте строку POST с адресом и временем. В верхнем блоке POST переключитесь с «Текст» на «Дерево». Сверьте model с выбранной моделью. При контрольных настройках в теле запроса будут temperature = 0.7, top_p = 1, n = 1 и max_completion_tokens = 10000.",
-              "Разверните messages. При заполненном системном промпте первая роль — system. Последняя роль — user. Сравните content в двух запросах. При отключённой истории во втором запросе нет первого ответа assistant.",
+              "В «Debug» раскройте строку POST с адресом и временем. В верхнем блоке POST выберите «Дерево». Сравните с предпросмотром адрес, model и параметры. Контрольные значения — temperature = 0.7, top_p = 1, n = 1 и max_completion_tokens = 10000.",
+              "Разверните messages. В предпросмотре виден системный промпт с ролью system, если он задан. При отправке добавляется сообщение user. Сравните его content в двух запросах. При выключенной истории во втором запросе нет первого ответа assistant.",
               "Ниже раскройте «Response». Найдите id и model. В choices[0] проверьте index = 0, message.role = assistant, текст message.content и причину завершения finish_reason. В usage сопоставьте prompt_tokens, completion_tokens и total_tokens со сводкой.",
               "Вставьте в результат оба текста и показатели. При ошибке вместо choices запишите HTTP-код и сообщение error.message. Отсутствующую метрику отметьте как «нет данных»."
             ]

@@ -316,7 +316,9 @@
     experimentsOf(selected).forEach((experiment, index) => {
       const link = linkTo(`${String(index + 1).padStart(2, '0')} · ${experiment.title}`, '#task-' + experiment.id); link.dataset.experiment = experiment.id; link.append(node('small')); toc.append(link);
       const article = node('article', undefined, 'experiment'); article.id = 'task-' + experiment.id;
-      const head = node('div', undefined, 'experiment-head'); head.append(node('span', String(index + 1).padStart(2, '0'), 'number'), node('h3', experiment.title)); article.append(head);
+      const head = node('h3', undefined, 'experiment-head');
+      head.append(node('span', String(index + 1).padStart(2, '0'), 'number'), node('span', experiment.title));
+      article.append(head);
       renderBlocks(article, experiment.blocks);
       const answer = report.answers[experiment.id]; const form = node('div', undefined, 'answer-form ym-hide-content');
       const changed = (key, value) => {

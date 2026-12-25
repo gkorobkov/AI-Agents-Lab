@@ -35,7 +35,7 @@
     if (task && link.dataset.openBeside && page === 'labs') {
       const width = innerWidth;
       requestAnimationFrame(() => {
-        if (innerWidth === width) return;
+        if (innerWidth === width && url.searchParams.get('field') !== 'openai-request-preview') return;
         const toc = document.getElementById('lab-toc');
         const inset = document.querySelector('.lab-bar').offsetHeight + (toc.offsetWidth >= innerWidth * .75 ? toc.offsetHeight : 0);
         window.scrollBy({top:task.getBoundingClientRect().top - inset - 6,behavior:'instant'});
