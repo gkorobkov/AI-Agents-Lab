@@ -67,7 +67,8 @@
         tools[index]=ToolLibrary.snapshot(record.id);
         renderOpenAITools(tools); onOpenAIToolDraftChange(); commitOpenAISettings();
       };
-      row.querySelector('.tool-definition-body').append(restore);
+      const actionScroll=document.createElement('div'); actionScroll.className='library-action-scroll'; actionScroll.tabIndex=0; actionScroll.append(restore);
+      row.querySelector('.tool-definition-body').append(actionScroll);
       return;
     }
     const body=row.querySelector('.tool-definition-body');
@@ -113,7 +114,7 @@
       renderOpenAITools(tools); onOpenAIToolDraftChange(); commitOpenAISettings();
     };
     if (!ToolLibrary.get(tool.libraryId)) { const warning=document.createElement('p'); warning.textContent=text('Инструмент отсутствует в библиотеке. Используются последние сохранённые значения.','Library tool missing. Last saved values are used.'); intro.append(warning); }
-    intro.append(title,description,endpoint); editor.before(intro); editor.after(detach);
+    intro.append(title,description,endpoint); editor.before(intro); const actionScroll=document.createElement('div'); actionScroll.className='library-action-scroll'; actionScroll.tabIndex=0; actionScroll.append(detach); editor.after(actionScroll);
     summary.after(info);
     if(tool.http?.auth && tool.http.auth.placement!=='none') {
       const label=document.createElement('label');label.className='api-field ym-hide-content';

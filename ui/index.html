@@ -639,8 +639,8 @@ const CFG_OPENAI_DEFAULT_AGENT = {
   }
 
   .tool-definition > .tool-definition-body, .tool-definition > .library-editor, .tool-definition > .library-tool-intro, .tool-definition > .library-detach-action { grid-column:1/-1; min-width:0; }
-  .library-detach-action { display:block; width:100%; max-width:100%; min-width:0; white-space:nowrap; overflow-x:auto; overflow-y:hidden; text-overflow:clip; scrollbar-width:none; padding:2px 4px; margin:3px 0 0; border:0; background:transparent; color:var(--text-muted); font:11px/1.4 var(--font-ui); cursor:pointer; text-align:left; }
-  .library-detach-action::-webkit-scrollbar { display:none; }
+  .library-action-scroll { grid-column:1/-1; min-width:0; max-width:100%; overflow-x:auto; overflow-y:hidden; scrollbar-width:thin; }
+  .library-detach-action { display:block; width:max-content; max-width:none; white-space:nowrap; padding:2px 4px; margin:3px 0 0; border:0; background:transparent; color:var(--text-muted); font:11px/1.4 var(--font-ui); cursor:pointer; text-align:left; }
   .library-detach-action:hover:not(:disabled) { color:var(--text); text-decoration:underline; }
   .library-detach-action:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
   .library-detach-action:disabled { opacity:.5; cursor:default; }
