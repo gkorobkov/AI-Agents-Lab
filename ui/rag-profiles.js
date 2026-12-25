@@ -49,7 +49,7 @@
   function add(clone){store();const p={id:crypto.randomUUID(),name:clone?current().name+' · копия':cfg.profileName,qdrantUrl:cfg.qdrantUrl,key:'',useProxy:false,collection:cfg.collection};if(clone)Object.assign(p,read());state.profiles.push(p);state.active=p.id;load(true);render();}
   const clone=action('','Клонировать RAG-профиль',()=>add(true));clone.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>';
   action('+','Добавить RAG-профиль',()=>add(false)).hidden=true;
-  const remove=action('×','Удалить RAG-профиль',()=>{if(state.profiles.length===1)return;if(!confirm('Удалить профиль «'+current().name+'»? Коллекции на сервере останутся.'))return;state.profiles=state.profiles.filter(p=>p.id!==state.active);state.active=state.profiles[0].id;load(true);render();});
+  const remove=action('×','Удалить RAG-профиль',async()=>{if(state.profiles.length===1)return;if(!await AppDialog.remove('Удалить профиль «'+current().name+'»? Коллекции на сервере останутся.'))return;state.profiles=state.profiles.filter(p=>p.id!==state.active);state.active=state.profiles[0].id;load(true);render();});
   remove.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>';
   select.addEventListener('change',()=>{if(select.value===state.active)return;store();state.active=select.value;load(true);});
   for(const id of ['qdrant-url','qdrant-key','collection'])for(const event of ['input','change'])$(id).addEventListener(event,store);

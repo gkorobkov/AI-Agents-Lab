@@ -1,58 +1,13 @@
 (() => {
   const pendingRemovals = new WeakMap();
-  let confirmationId = 0;
   const el = (tag,text,className) => {
     const node = document.createElement(tag);
     if (text) node.textContent = text;
     if (className) node.className = className;
     return node;
   };
-  function confirmRemoval({title, message, phrase, language, icon, confirm}) {
-    const tr = (ru,en) => language()==='ru' ? ru : en;
-    const dialog = el('dialog',null,'inventory-confirm-dialog');
-    const heading = el('h3',title), instructions = el('p',message);
-    const id = 'inventory-confirm-' + ++confirmationId;
-    heading.id = id+'-title';
-    instructions.id = id+'-hint';
-    dialog.setAttribute('aria-labelledby',heading.id);
-    dialog.setAttribute('aria-describedby',instructions.id);
-
-    const form = el('form');
-    const actions = el('div',null,'inventory-confirm-actions');
-    const cancel = el('button',tr('Отмена','Cancel'),'cfg-btn');
-    cancel.type = 'button';
-    cancel.autofocus = !phrase;
-    cancel.onclick = () => dialog.close();
-    const remove = el('button',null,'cfg-btn inventory-confirm-danger');
-    remove.type = 'submit';
-    if (icon) remove.append(icon.cloneNode(true));
-    remove.append(tr('Удалить','Delete'));
-
-    let input;
-    if (phrase) {
-      instructions.append(tr(' Для подтверждения введите ',' To confirm, type '),el('code',phrase),'.');
-      const label = el('label',tr('Фраза подтверждения','Confirmation phrase'));
-      input = el('input',null,'api-input');
-      input.autofocus = true;
-      input.autocomplete = 'off';
-      input.spellcheck = false;
-      remove.disabled = true;
-      input.oninput = () => { remove.disabled = input.value!==phrase; };
-      label.append(input);
-      form.append(label);
-    }
-    form.onsubmit = event=>{
-      event.preventDefault();
-      if (input && input.value!==phrase) return;
-      dialog.close();
-      confirm();
-    };
-    actions.append(cancel,remove);
-    form.append(actions);
-    dialog.append(heading,instructions,form);
-    dialog.addEventListener('close',()=>dialog.remove(),{once:true});
-    document.body.append(dialog);
-    dialog.showModal();
+  function confirmRemoval({confirm:onConfirm, ...options}) {
+    AppDialog.remove(options.message, options).then(accepted => { if (accepted) onConfirm(); });
   }
   function requestRemoval(body,{id,name,title,message,phrase,language,icon,run,onChange,feedback}) {
     if (!pendingRemovals.has(body)) pendingRemovals.set(body,new Map());

@@ -168,7 +168,9 @@
     name.control.addEventListener('input',()=>{summary.textContent=name.control.value||'Инструмент';});$('mcp-tools').append(row);
   }
   function select(record,force=false) {
-    if(!force&&$('mcp-dirty').classList.contains('dirty')&&!confirm('Перейти к другому MCP и отменить несохранённые изменения?'))return;
+    if(!force && $('mcp-dirty').classList.contains('dirty')) {
+      return AppDialog.ask('Перейти к другому MCP и отменить несохранённые изменения?').then(ok => { if(ok) select(record,true); });
+    }
     try { sessionStorage.setItem('ai_mcp_selected',record.id); } catch (_) {}
     invalidate(false);draft=clone(record);$('mcp-tools').replaceChildren();
     $('mcp-title').textContent=draft.title;$('mcp-kind').textContent=draft.builtin?'УЧЕБНЫЙ ПРИМЕР':draft.mode==='remote'?'ПОДКЛЮЧЕНИЕ':'СВОЙ MCP';
@@ -225,7 +227,7 @@
   $('add-mcp-tool').onclick=()=>{toolEditor({name:'my_tool_'+($('mcp-tools').children.length+1),description:'Опишите, когда агенту нужен этот инструмент.',inputSchema:{type:'object',properties:{name:{type:'string'}},required:['name'],additionalProperties:false},execution:{type:'template',template:'{"message":"Привет, {{name}}!"}'}});invalidate();dirty();};
   $('add-http-tool').onclick=()=>{try{const tool=ToolLibrary.snapshot($('mcp-tool-source').value);const schema=JSON.parse(tool.parameters);lib.runtime.schemaCheck(schema);toolEditor({name:tool.name,description:tool.description,inputSchema:schema,execution:{type:'http',http:tool.http}});invalidate();dirty();}catch(error){status(error.message,true);}};
   $('clear-mcp-token').onclick=()=>{lib.clearToken(draft.id);$('mcp-token').value='';$('mcp-token').placeholder='';invalidate();status('Токен удалён из сессии.');};
-  $('delete-mcp').onclick=()=>{if(confirm('Удалить этот MCP из библиотеки?'))try{lib.remove(draft.id);select(lib.builtin(),true);}catch(error){status(error.message,true);}};
+  $('delete-mcp').onclick=async()=>{if(await AppDialog.remove('Удалить этот MCP из библиотеки?'))try{lib.remove(draft.id);select(lib.builtin(),true);}catch(error){status(error.message,true);}};
   $('connect-mcp').onclick=()=>operation(async()=>{if(!$('mcp-form').reportValidity())return;await connect();status('Получен список инструментов. Теперь выполните вызов.');});
   $('mcp-test-tool').onchange=testArgs;
   $('call-mcp').onclick=()=>operation(async()=>{if(!client)throw new Error('Сначала нажмите «Получить инструменты».');const result=await client.call($('mcp-test-tool').value,JSON.parse($('mcp-test-args').value),controller.signal);$('mcp-result').textContent=lib.redact(result);status(result.isError?'Инструмент вернул ошибку. Проверьте аргументы и обработчик.':'Вызов выполнен.',Boolean(result.isError));});
@@ -237,7 +239,7 @@
   $('mcp-file').onchange=async()=>{
     try {
       const file=$('mcp-file').files[0]; if(!file || controller)return;
-      if(JSON.stringify(read())!==original && !confirm('Загрузить MCP и потерять несохранённые изменения?'))return;
+      if(JSON.stringify(read())!==original && !await AppDialog.ask('Загрузить MCP и потерять несохранённые изменения?'))return;
       const record=lib.importRecord(await MaterialCatalog.readFile(file)); select(record,true);
       status('MCP подключён и сохранён в этом браузере.');
     }catch(error){status(error.message,true);}finally{$('mcp-file').value='';}

@@ -293,7 +293,7 @@
     });
     if (!Array.isArray(result.points)) throw Error('Не удалось проверить структуру Payload коллекции.');
     const mixed = result.points.length || observedPayloads.some(payload=>incompatiblePayload(payload, config));
-    return !mixed || confirm('В коллекции есть записи с другой структурой Payload. Смешанные структуры могут повлиять на поиск в n8n. Продолжить запись с выбранными ключами?');
+    return !mixed || AppDialog.ask('В коллекции есть записи с другой структурой Payload. Смешанные структуры могут повлиять на поиск в n8n. Продолжить запись с выбранными ключами?');
   }
   function integer(id, name, max = Number.MAX_SAFE_INTEGER) {
     const n = Number($(id).value);
@@ -1025,7 +1025,7 @@
     if (!update && existing) throw new Error('Документ с этим ID уже есть в коллекции. Откройте «Документы», чтобы проверить результат предыдущей попытки.');
     const original = update && normalizePayload(ctx,existing.payload);
     if (update && original.kind === 'unknown') throw Error('Структура Payload неизвестна. Используйте редактор «Точка · JSON».');
-    if(update&&chunks.length>1&&!confirm('Сохранить первый фрагмент под прежним ID и добавить отдельных точек: '+(chunks.length-1)+'?')){
+    if(update&&chunks.length>1&&!await AppDialog.ask('Сохранить первый фрагмент под прежним ID и добавить отдельных точек: '+(chunks.length-1)+'?')){
       status('Редактирование отменено.');
       return;
     }
@@ -1054,7 +1054,7 @@
     if (!point) throw Error('Документ с этим ID не найден.');
     const original=normalizePayload(ctx,point.payload);
     const payload=RagPayload.edit(original,text,metadata,cfg.textField);
-    if (text !== original.text && !confirm('Сохранить изменённый текст с прежним вектором? Результаты поиска будут опираться на старый эмбеддинг.')) return status('Сохранение отменено.');
+    if (text !== original.text && !await AppDialog.ask('Сохранить изменённый текст с прежним вектором? Результаты поиска будут опираться на старый эмбеддинг.')) return status('Сохранение отменено.');
     await qdrant(ctx,'/points/payload?wait=true','PUT',{points:[id],payload});
     try {
       if ($('id').value === String(id)) loadPoint(await read(ctx,id,true) || {...point,payload},true);
@@ -1078,7 +1078,7 @@
       offset=page.next_page_offset;
     } while (offset != null);
     if (!ids.includes(id)) throw Error('Точка отсутствует среди записей импорта.');
-    if (!confirm('Удалить все точки импорта «' + metadata.import_id + '» (' + ids.length + ')? Действие нельзя отменить.')) return status('Удаление отменено.');
+    if (!await AppDialog.remove('Удалить все точки импорта «' + metadata.import_id + '» (' + ids.length + ')? Действие нельзя отменить.')) return status('Удаление отменено.');
     await qdrant(ctx,'/points/delete?wait=true','POST',{points:ids,...shard});
     clearEditor();
     await refreshAfterMutation(ctx,'Точки импорта удалены.');
@@ -1086,7 +1086,7 @@
   on('delete', 'Проверка документа…', async () => {
     const ctx = context(), id = pointId();
     if (!await read(ctx, id)) throw new Error('Документ с этим ID не найден.');
-    if (!confirm('Удалить документ ' + id + ' из коллекции «' + ctx.collection + '»? Действие нельзя отменить.')) { status('Удаление отменено.'); return; }
+    if (!await AppDialog.remove('Удалить документ ' + id + ' из коллекции «' + ctx.collection + '»? Действие нельзя отменить.')) { status('Удаление отменено.'); return; }
     await qdrant(ctx, '/points/delete?wait=true', 'POST', {points:[id]});
     clearEditor(); await refreshAfterMutation(ctx, 'Документ ' + id + ' удалён из коллекции «' + ctx.collection + '».');
   });

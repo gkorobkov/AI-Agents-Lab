@@ -228,7 +228,7 @@
       if (file.size > CFG_AGENT_FILE_MAX_BYTES) throw new Error(tr('Файл агента слишком большой.','Agent file too large.'));
       const data = AgentJSON.parse(JSON.parse((await file.text()).replace(/^\uFEFF/,'')));
       const targets = data.config.tools.filter(tool=>tool.http?.url || tool.mcp || tool.adapter);
-      if (targets.length && !confirm(tr('В файле есть подключения инструментов. Импортируйте только доверенный файл. Продолжить?', 'This file contains tool connections. Import only trusted files. Continue?')+'\n'+targets.map(x=>x.name+' · '+(x.http?.url||x.adapter||'MCP')).join('\n'))) return;
+      if (targets.length && !await AppDialog.ask(tr('В файле есть подключения инструментов. Импортируйте только доверенный файл. Продолжить?', 'This file contains tool connections. Import only trusted files. Continue?')+'\n'+targets.map(x=>x.name+' · '+(x.http?.url||x.adapter||'MCP')).join('\n'))) return;
       const profile = allOpenAIProfiles().find(p=>p.name===data.provider);
       const providerId = profile?.id ?? 'missing_'+crypto.randomUUID();
       const name = uniqueName(data.name);

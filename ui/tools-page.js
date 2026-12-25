@@ -265,7 +265,7 @@
     } catch (error) { status(lib.redact(error.message), true); }
   });
   $('clear-key').onclick = () => { lib.clearSecret(draft.tool.http.auth.secretId); $('edit-key').value = ''; $('edit-key').placeholder = tr('Введите ключ', 'Enter key'); $('key-state').textContent = tr('Ключ удалён из сессии.', 'Session key removed.'); updateDirty(); };
-  $('delete-tool').onclick = () => { if (confirm(tr('Удалить этот инструмент из библиотеки?', 'Delete this tool from the library?'))) { try { lib.remove(draft.id); lib.list().length ? select(lib.list()[0], true) : $('create-tool').click(); } catch (error) { status(String(error.message || error), true); } } };
+  $('delete-tool').onclick = async () => { if (await AppDialog.remove(tr('Удалить этот инструмент из библиотеки?', 'Delete this tool from the library?'))) { try { lib.remove(draft.id); lib.list().length ? select(lib.list()[0], true) : $('create-tool').click(); } catch (error) { status(String(error.message || error), true); } } };
   $('add-agent').onclick = () => {
     try {
       const saved = save(); if (!saved) return;

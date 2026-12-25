@@ -31,18 +31,6 @@
 .inventory-actions button:disabled,
 .inventory-actions button:disabled:hover { color:color-mix(in srgb,var(--text-muted,var(--muted)) 52%,var(--bg)); opacity:1; border-color:transparent; background:transparent; box-shadow:none; cursor:default; }
 .inventory-actions button > svg { width:14px; height:14px; margin:0; }
-.inventory-confirm-dialog { position:fixed; inset:0; margin:auto; max-height:calc(100% - 24px); overflow:auto; width:min(26rem,calc(100% - 24px)); box-sizing:border-box; padding:12px; color:var(--text); background:var(--surface); border:1px solid var(--border); border-radius:6px; user-select:text; }
-.inventory-confirm-dialog::backdrop { background:rgb(0 0 0 / 50%); }
-.inventory-confirm-dialog :is(h3,p) { margin:0 0 10px; overflow-wrap:anywhere; }
-.inventory-confirm-dialog h3 { font-size:14px; }
-.inventory-confirm-dialog p { font-size:13px; }
-.inventory-confirm-dialog label { display:grid; gap:4px; margin:0; font-size:12px; }
-.inventory-confirm-dialog input { width:100%; min-width:0; height:30px; padding:4px 8px; border:1px solid var(--border); border-radius:4px; color:var(--text); background:var(--bg); }
-.inventory-confirm-actions { display:flex; justify-content:flex-end; gap:6px; margin-top:10px; }
-.inventory-confirm-actions > button { display:inline-flex; align-items:center; gap:4px; min-height:30px; padding:4px 8px; border:1px solid var(--border); border-radius:4px; color:var(--text); background:var(--surface); cursor:pointer; }
-.inventory-confirm-actions > .inventory-confirm-danger { color:var(--error,var(--danger,#f17075)); }
-.inventory-confirm-danger:disabled { opacity:.45; cursor:default; }
-.inventory-confirm-danger > svg { width:14px; height:14px; }
 .inventory-table tr.inventory-removal-pending {
   --inventory-tint:color-mix(in srgb,var(--error) 11%,transparent);
   --inventory-removal-accent:color-mix(in srgb,var(--error) 66%,var(--text-muted,var(--muted)));

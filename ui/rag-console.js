@@ -27,8 +27,11 @@
   };
   const object=id=>{const v=JSON.parse($(id).value);if(!v||typeof v!=='object'||Array.isArray(v))throw Error('Нужен JSON-объект.');return v;};
   let cancelled = false;
-  const confirmAction=message=>{const accepted=window.confirm(message);if(!accepted)cancelled=true;return accepted;};
-  const typed=name=>{const accepted=prompt('Введите «'+name+'» для подтверждения. Действие изменяет данные коллекции.')===name;if(!accepted)cancelled=true;return accepted;};
+  async function confirmAction(message, options) {
+    const accepted = await AppDialog.ask(message, options);
+    if (!accepted) cancelled = true;
+    return accepted;
+  }
   let epoch=0,collections=[],details=new Map(),connected=false,current='',tab='points',view='collections';
   let collectionsLoaded=false;
   const connectHint='Подключите базу знаний и обновите список';
@@ -449,14 +452,14 @@
     const point={id,vector,...(payload===undefined?{}:{payload})};
     if(id===undefined||!vector)throw Error('Укажите id и vector.');
     if(id!==api.pointId())throw Error('ID в JSON должен совпадать с ID выбранной точки.');
-    if(!confirmAction('Записать точку '+point.id+'? Существующая точка с этим ID будет заменена.'))return;
+    if(!await confirmAction('Записать точку '+point.id+'? Существующая точка с этим ID будет заменена.'))return;
     const ctx=api.context();
     await api.qdrant(ctx,'/points?wait=true','PUT',{points:[point],...(shard_key==null?{}:{shard_key})});
     api.loadPoint(point,true);
     await api.refreshAfterMutation(ctx,'Точка сохранена.',false);
   })),field('Payload · полная замена без изменения вектора','payload-only','{}','textarea'),button('Заменить payload по ID',()=>act('Запись payload…',async()=>{
     const id=api.pointId(),payload=object('payload-only'),ctx=api.context();
-    if(!confirmAction('Заменить весь payload точки '+id+'? Вектор останется прежним.'))return;
+    if(!await confirmAction('Заменить весь payload точки '+id+'? Вектор останется прежним.'))return;
     await api.qdrant(ctx,'/points/payload?wait=true','PUT',{points:[id],payload});
     try{
       const point=await api.readPoint(ctx,id,true);
@@ -476,7 +479,7 @@
   const restore=el('div'),snapshotFileField=field('Файл .snapshot','snapshot-file','','input');
   const snapshotFileInput=snapshotFileField.lastElementChild;
   snapshotFileInput.type='file';snapshotFileInput.accept='.snapshot';
-  restore.append(el('h4','Восстановить из файла · заменяет данные'),snapshotFileField,button('Восстановить коллекцию',()=>act('Восстановление снимка…',async()=>{const file=snapshotFileInput.files[0];if(!file)throw Error('Выберите .snapshot файл.');if(!typed(current))return;const ctx=api.context(),body=new FormData();body.append('snapshot',file);const response=await binary(ctx,'/snapshots/upload?wait=true&priority=snapshot','POST',body);await response.json();await inspect();api.resetRecords();})));
+  restore.append(el('h4','Восстановить из файла · заменяет данные'),snapshotFileField,button('Восстановить коллекцию',()=>act('Восстановление снимка…',async()=>{const file=snapshotFileInput.files[0];if(!file)throw Error('Выберите .snapshot файл.');if(!await confirmAction('Восстановление заменит данные коллекции.', {title:'Восстановление снимка', phrase:current, action:'Восстановить', danger:true}))return;const ctx=api.context(),body=new FormData();body.append('snapshot',file);const response=await binary(ctx,'/snapshots/upload?wait=true&priority=snapshot','POST',body);await response.json();await inspect();api.resetRecords();})));
   panels.snapshots.append(restore);
   const configData=el('div'),patchField=field('JSON изменений','patch','{}','textarea');
   const patchInput=patchField.lastElementChild;
@@ -655,7 +658,7 @@
     return act('Обновление параметров…',async()=>{
       const patch=object('patch');
       if(!Object.keys(patch).length)throw Error('Укажите параметры изменения.');
-      if(!confirmAction('Применить параметры к коллекции «'+current+'»?'))return;
+      if(!await confirmAction('Применить параметры к коллекции «'+current+'»?'))return;
       if(await api.qdrant(api.context(),'','PATCH',patch)===false)throw Error('Qdrant не применил параметры.');
       patchInput.value='{}';
       syncConfigInputs();
@@ -995,9 +998,9 @@
   }
   async function connectedTo(ctx,result,channel){const generation=epoch;collections=result.collections.map(c=>c.name);collectionsLoaded=true;reconcileCollectionSelection();details.clear();connected=true;setConnection('online','Подключено: '+new URL(ctx.base).host+'.');for(let i=0;i<collections.length;i+=parent.ragDefaults.collectionDetailsConcurrency){await Promise.all(collections.slice(i,i+parent.ragDefaults.collectionDetailsConcurrency).map(async name=>{try{const info=await api.qdrant({...ctx,path:'/collections/'+encodeURIComponent(name)},'','GET',undefined,api.signal,channel);if(generation===epoch)details.set(name,info);}catch(_){}}));}if(generation!==epoch)return;renderInventory();$('alias-target').replaceChildren(...collections.map(name=>new Option(name,name)));const desiredView=restored.view;if(restored.current&&collections.includes(restored.current)){tab=restored.tab||'points';const name=restored.current;restored={};await openCollection(name,channel);if(desiredView==='collections')setView('collections');}else setView('collections');if(desiredView==='aliases'){setView('aliases');await loadAliases(channel);}if(desiredView==='create')setView('create');}
   async function refresh(select){const ctx=api.context(false),result=await api.qdrant(ctx,'/collections');restored=select?{current:select,tab}:{};await connectedTo(ctx,result);}
-  function renderIndexes(){indexList.replaceChildren();for(const [name,info]of Object.entries(details.get(current)?.payload_schema||{})){const row=el('div',undefined,'rag-entity-row');row.append(el('span',name+' · '+info.data_type),button('Удалить',()=>act('Удаление индекса…',async()=>{if(!confirmAction('Удалить индекс поля «'+name+'»?'))return;await api.qdrant(api.context(),'/index/'+encodeURIComponent(name)+'?wait=true','DELETE');await inspect();renderIndexes();}),true));indexList.append(row);}if(!indexList.children.length)indexList.append(el('p','Индексов payload пока нет.','hint'));}
+  function renderIndexes(){indexList.replaceChildren();for(const [name,info]of Object.entries(details.get(current)?.payload_schema||{})){const row=el('div',undefined,'rag-entity-row');row.append(el('span',name+' · '+info.data_type),button('Удалить',()=>act('Удаление индекса…',async()=>{if(!await confirmAction('Удалить индекс поля «'+name+'»?', {danger:true}))return;await api.qdrant(api.context(),'/index/'+encodeURIComponent(name)+'?wait=true','DELETE');await inspect();renderIndexes();}),true));indexList.append(row);}if(!indexList.children.length)indexList.append(el('p','Индексов payload пока нет.','hint'));}
   async function loadAliases(channel){const result=await api.qdrant(api.context(false),'/aliases','GET',undefined,api.signal,channel);aliasList.replaceChildren();for(const a of result.aliases||[]){const row=el('div',undefined,'rag-entity-row');row.append(el('span',a.alias_name+' → '+a.collection_name),button('Переименовать',()=>aliasAction('rename',a)),button('Перенаправить',()=>aliasAction('retarget',a)),button('Удалить',()=>aliasAction('delete',a),true));aliasList.append(row);}if(!aliasList.children.length)aliasList.append(el('p','Алиасов пока нет.','hint'));}
-  function aliasAction(kind,a){act('Обновление алиасов…',async()=>{const target=$('alias-target').value,name=$('alias-name').value.trim();let actions;if(kind==='create'){if(!name||!target)throw Error('Укажите имя и целевую коллекцию.');actions=[{create_alias:{alias_name:name,collection_name:target}}];}if(kind==='delete'){if(!confirmAction('Удалить алиас «'+a.alias_name+'»? Коллекция останется.'))return;actions=[{delete_alias:{alias_name:a.alias_name}}];}if(kind==='rename'){const value=prompt('Новое имя алиаса',a.alias_name);if(!value?.trim())return;actions=[{rename_alias:{old_alias_name:a.alias_name,new_alias_name:value.trim()}}];}if(kind==='retarget'){if(!target||!confirm('Перенаправить «'+a.alias_name+'» на «'+target+'»?'))return;actions=[{delete_alias:{alias_name:a.alias_name}},{create_alias:{alias_name:a.alias_name,collection_name:target}}];}await api.qdrant(api.context(false),'/collections/aliases','POST',{actions});await loadAliases();});}
+  function aliasAction(kind,a){act('Обновление алиасов…',async()=>{const target=$('alias-target').value,name=$('alias-name').value.trim();let actions;if(kind==='create'){if(!name||!target)throw Error('Укажите имя и целевую коллекцию.');actions=[{create_alias:{alias_name:name,collection_name:target}}];}if(kind==='delete'){if(!await confirmAction('Удалить алиас «'+a.alias_name+'»? Коллекция останется.', {danger:true}))return;actions=[{delete_alias:{alias_name:a.alias_name}}];}if(kind==='rename'){const value=await AppDialog.ask('Новое имя алиаса',{title:'Переименовать алиас',initial:a.alias_name,action:'Сохранить'});if(!value){cancelled=true;return;}actions=[{rename_alias:{old_alias_name:a.alias_name,new_alias_name:value.trim()}}];}if(kind==='retarget'){if(!target||!await confirmAction('Перенаправить «'+a.alias_name+'» на «'+target+'»?'))return;actions=[{delete_alias:{alias_name:a.alias_name}},{create_alias:{alias_name:a.alias_name,collection_name:target}}];}await api.qdrant(api.context(false),'/collections/aliases','POST',{actions});await loadAliases();});}
   let snapshotController=null;
   async function loadSnapshots(){
     snapshotController?.abort();const controller=new AbortController();snapshotController=controller;
@@ -1010,7 +1013,7 @@
       snapshotList.replaceChildren();
       for(const snapshot of list){
         const row=el('div',undefined,'rag-entity-row');
-        row.append(el('span',snapshot.name+' · '+Math.ceil(snapshot.size/1024)+' КБ'),button('Скачать',()=>act('Загрузка снимка…',async()=>{const response=await binary(api.context(),'/snapshots/'+encodeURIComponent(snapshot.name)),blob=await response.blob(),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=snapshot.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);})),button('Удалить',()=>act('Удаление снимка…',async()=>{if(!confirmAction('Удалить снимок «'+snapshot.name+'»?'))return;await api.qdrant(api.context(),'/snapshots/'+encodeURIComponent(snapshot.name)+'?wait=true','DELETE');await loadSnapshots();}),true));snapshotList.append(row);
+        row.append(el('span',snapshot.name+' · '+Math.ceil(snapshot.size/1024)+' КБ'),button('Скачать',()=>act('Загрузка снимка…',async()=>{const response=await binary(api.context(),'/snapshots/'+encodeURIComponent(snapshot.name)),blob=await response.blob(),url=URL.createObjectURL(blob),a=el('a');a.href=url;a.download=snapshot.name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);})),button('Удалить',()=>act('Удаление снимка…',async()=>{if(!await confirmAction('Удалить снимок «'+snapshot.name+'»?', {danger:true}))return;await api.qdrant(api.context(),'/snapshots/'+encodeURIComponent(snapshot.name)+'?wait=true','DELETE');await loadSnapshots();}),true));snapshotList.append(row);
       }
       if(!list.length)snapshotList.append(el('p','Снимков пока нет. Снимок — резервная копия коллекции; для первого поиска он не нужен.','hint'));
     }catch(error){

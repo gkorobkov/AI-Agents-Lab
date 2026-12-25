@@ -476,7 +476,7 @@
         JSON.stringify(existing, (key, item) => ['reportItems', 'reportInput'].includes(key) ? undefined : item) === JSON.stringify(lab)
       );
       if (existing && !compatibleReport && JSON.stringify(existing) !== JSON.stringify(lab)) fail('Лаба с таким id уже подключена с другим содержимым. Используйте новый id для отдельной работы.');
-      if (restored && !confirm('Заменить ответы этой лабораторной данными из отчёта? Текущие ответы можно предварительно экспортировать.')) return;
+      if (restored && !await AppDialog.ask('Заменить ответы этой лабораторной данными из отчёта? Текущие ответы можно предварительно экспортировать.', {title:'Импорт отчёта', action:'Заменить ответы', danger:true})) return;
       if (!existing) {
         const saved = JSON.parse(localStorage.getItem(CFG_LAB_CATALOG_KEY) || '[]');
         if (!Array.isArray(saved) || saved.length >= 100) fail('Не удалось дополнить каталог загруженных лаб (максимум 100).');

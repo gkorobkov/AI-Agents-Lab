@@ -2029,6 +2029,8 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
 <script src="openai-generation.js?v=1.7.4"></script>
 <script src="http-debug.js?v=1.7.4"></script>
 <link rel="stylesheet" href="http-debug.css?v=1.7.4">
+<link rel="stylesheet" href="app-dialog.css?v=1.7.4">
+<script src="app-dialog.js?v=1.7.4"></script>
 </head>
 <body>
 
@@ -2313,6 +2315,7 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
         <button class="cfg-btn tool-add" type="button" onclick="addOpenAITool()" data-i18n="openaiAddTool">+ Add function</button>
       </div>
       <div class="tool-definitions" id="openai-tool-definitions"></div>
+      <p class="tool-empty" role="status" data-i18n="toolEmpty">Add at least one function manually or from the library.</p>
       <div class="tool-library-picker">
         <label for="tool-library-select" data-i18n="libraryFunctionLabel">Add function from library:</label>
         <select class="api-input" id="tool-library-select"></select>
@@ -2786,7 +2789,8 @@ const i18n = {
     openaiInvalidMaxTokens:'Max completion tokens must be a whole number greater than 0.',
     openaiInvalidN:     'n must be a whole number from 1 to 128.',
     openaiInvalidToolName:'Use 1–64 Latin letters, numbers, underscores, or hyphens for the function name.',
-    openaiNoTools:'No tools connected. Add a tool from the library or disable Tools.',
+    toolEmpty:'Add at least one function manually or from the library.',
+    openaiNoTools:'Add a function or disable Tools.',
     openaiForcedToolMissing:'Choose the name of a connected function.',
     openaiDuplicateToolName:'Function names must be unique.',
     openaiInvalidToolSchema:'Each function needs a valid JSON object schema.',
@@ -3067,7 +3071,8 @@ const i18n = {
     openaiInvalidMaxTokens:'Максимум completion-токенов должен быть целым числом больше 0.',
     openaiInvalidN:     'n должен быть целым числом от 1 до 128.',
     openaiInvalidToolName:'Укажите имя функции: 1–64 латинские буквы, цифры, дефисы или подчёркивания.',
-    openaiNoTools:'Инструменты не подключены. Добавьте инструмент из библиотеки или выключите Tools.',
+    toolEmpty:'Добавьте хотя бы одну функцию вручную или из библиотеки.',
+    openaiNoTools:'Добавьте функцию или выключите Tools.',
     openaiForcedToolMissing:'Укажите имя одной из подключённых функций.',
     openaiDuplicateToolName:'Имена функций не должны повторяться.',
     openaiInvalidToolSchema:'Для каждой функции нужна корректная JSON-схема-объект.',
@@ -4170,6 +4175,14 @@ function renumberOpenAITools() {
     if (title) title.textContent = (index + 1) + ' · ' + (row.querySelector('[data-tool-field="name"]').value.trim() || t('openaiToolName'));
   });
 }
+function styleToolSwitch(input) {
+  const track = document.createElement('span');
+  track.className = 'switch';
+  const slider = document.createElement('span');
+  slider.className = 'slider';
+  input.before(track);
+  track.append(input, slider);
+}
 function renderToolHttpEditor(row, http = {}) {
   const box = document.createElement('div');
   box.className = 'tool-http';
@@ -4183,6 +4196,7 @@ function renderToolHttpEditor(row, http = {}) {
   };
   box.append(field('HTTP URL', 'url', http.url || ''), field(toolHttpText('Метод', 'Method'), 'method', http.method || 'GET', 'select'));
   row.proxyControl = ProxyControls.mount(box.querySelector('[data-http-field="url"]'));
+  styleToolSwitch(row.proxyControl.input);
   row.proxyControl.set(http.useProxy);
   const hint = document.createElement('p'); hint.className = 'api-note';
   hint.textContent = toolHttpText('Значение {{name}} берётся из аргументов LLM модели. Вложенные поля: {{location.latitude}}. GET: query-параметры. POST: JSON из полей ниже или своего шаблона. URL вызывается только кнопкой в чате; сервер должен разрешать CORS.', 'Values such as {{name}} come from model arguments; nested paths: {{location.latitude}}. GET: query parameters. POST: JSON from the fields below or a custom template. Run the URL with the chat button; the server must allow CORS.');
@@ -4193,7 +4207,12 @@ function renderToolHttpEditor(row, http = {}) {
     item.mappingOptions = mapping.omitIfEmpty ? {omitIfEmpty:true} : {};
     item.append(field(toolHttpText('Имя HTTP-параметра', 'HTTP parameter name'), 'key', mapping.key || ''), field(toolHttpText('Значение / {{аргумент}}', 'Value / {{argument}}'), 'value', mapping.value || ''));
     const remove = document.createElement('button'); remove.type = 'button'; remove.className = 'cfg-btn tool-mapping-remove'; remove.innerHTML = toolTrashIcon(); remove.title = toolHttpText('Удалить параметр', 'Remove parameter'); remove.setAttribute('aria-label', remove.title);
-    remove.onclick = () => { const name = item.querySelector('[data-http-field="key"]').value.trim(); if (!confirm(toolHttpText('Удалить HTTP-параметр', 'Delete HTTP parameter') + (name ? ' «' + name + '»' : '') + '?')) return; item.remove(); onOpenAIToolDraftChange(); commitOpenAISettings(); }; item.appendChild(remove); mappings.appendChild(item);
+    remove.onclick = async () => {
+      const name = item.querySelector('[data-http-field="key"]').value.trim();
+      if (!await AppDialog.remove(toolHttpText('Удалить HTTP-параметр', 'Delete HTTP parameter') + (name ? ' «' + name + '»' : '') + '?', {icon:remove.querySelector('svg')}) || !item.isConnected) return;
+      item.remove(); onOpenAIToolDraftChange(); commitOpenAISettings();
+    };
+    item.appendChild(remove); mappings.appendChild(item);
   };
   (http.mappings || []).forEach(addMapping);
   const add = document.createElement('button'); add.type = 'button'; add.className = 'cfg-btn'; add.textContent = toolHttpText('+ Параметр', '+ Parameter');
@@ -4351,13 +4370,18 @@ function renderOpenAITools(tools = []) {
     row.toolHttpEndpoints = {alternativeUrl:tool.http?.alternativeUrl || '',useAlternativeUrl:!!tool.http?.useAlternativeUrl};
   row.libraryMetadata = tool.adapter ? {adapter:tool.adapter} : {};
     if (tool.libraryId) row.libraryMetadata = {...row.libraryMetadata,libraryId:tool.libraryId,libraryTitle:tool.libraryTitle,libraryBase:tool.libraryBase,libraryOverrides:tool.libraryOverrides || []};
-    row.innerHTML = `<label class="api-field"><span>${t('openaiToolName')}</span><input class="api-input" data-tool-field="name" maxlength="64" autocomplete="off" spellcheck="false"></label><label class="api-field"><span>${t('openaiToolDescription')}</span><input class="api-input" data-tool-field="description" autocomplete="off"></label><button class="cfg-btn tool-remove" type="button" title="${t('openaiRemoveTool')}" aria-label="${t('openaiRemoveTool')}">${toolTrashIcon()}</button><label class="api-field tool-definition-schema"><span>${t('openaiToolParameters')}</span><textarea class="api-textarea" data-tool-field="parameters" autocomplete="off" spellcheck="false"></textarea></label><div class="api-toggle-row"><span><strong>${t('openaiToolStrict')}</strong></span><label class="switch"><input type="checkbox" data-tool-field="strict"><span class="slider"></span></label></div>`;
+    row.innerHTML = `<label class="api-field"><span>${t('openaiToolName')}</span><input class="api-input" data-tool-field="name" maxlength="64" autocomplete="off" spellcheck="false"></label><label class="api-field"><span>${t('openaiToolDescription')}</span><textarea class="api-textarea" rows="3" data-tool-field="description" autocomplete="off"></textarea></label><button class="cfg-btn tool-remove" type="button" title="${t('openaiRemoveTool')}" aria-label="${t('openaiRemoveTool')}">${toolTrashIcon()}</button><label class="api-field tool-definition-schema"><span>${t('openaiToolParameters')}</span><textarea class="api-textarea" data-tool-field="parameters" autocomplete="off" spellcheck="false"></textarea></label><div class="api-toggle-row"><span><strong>${t('openaiToolStrict')}</strong></span><label class="switch"><input type="checkbox" data-tool-field="strict"><span class="slider"></span></label></div>`;
     row.querySelector('[data-tool-field="name"]').value = tool.name || '';
     row.querySelector('[data-tool-field="description"]').value = tool.description || '';
     row.querySelector('[data-tool-field="parameters"]').value = tool.parameters || CFG_OPENAI_EMPTY_TOOL.parameters;
     row.querySelector('[data-tool-field="strict"]').checked = Boolean(tool.strict);
     const remove = row.querySelector('.tool-remove'); remove.innerHTML = toolTrashIcon();
-    remove.onclick = event => { event.preventDefault(); event.stopPropagation(); const name = row.querySelector('[data-tool-field="name"]').value.trim(); if (!confirm(toolHttpText('Удалить функцию', 'Delete function') + (name ? ' «' + name + '»' : '') + '?')) return; row.remove(); renumberOpenAITools(); syncToolFoldToggle(); onOpenAIToolDraftChange(); commitOpenAISettings(); };
+    remove.onclick = async event => {
+      event.preventDefault(); event.stopPropagation();
+      const name = row.querySelector('[data-tool-field="name"]').value.trim();
+      if (!await AppDialog.remove(toolHttpText('Удалить функцию', 'Delete function') + (name ? ' «' + name + '»' : '') + '?', {icon:remove.querySelector('svg')}) || !row.isConnected) return;
+      row.remove(); renumberOpenAITools(); syncToolFoldToggle(); onOpenAIToolDraftChange(); commitOpenAISettings();
+    };
     row.querySelectorAll('input, textarea').forEach(field => {
       field.addEventListener('input', onOpenAIToolDraftChange);
       field.addEventListener('change', onOpenAIToolDraftChange);
@@ -4472,7 +4496,7 @@ function validateOpenAIDraft() {
   const error = errors.join(' ');
   if (document.getElementById('openai-tools-enabled').checked) {
     const cfg = readOpenAIForm();
-    if (!cfg.tools.length) showToolError(document.querySelector('.tool-library-picker'), t('openaiNoTools'));
+    if (!cfg.tools.length) { toolError = true; toolMessages.push(t('openaiNoTools')); }
     else {
       const names = document.querySelectorAll('.tool-definition [data-tool-field="name"]');
       cfg.tools.forEach((tool, index) => {

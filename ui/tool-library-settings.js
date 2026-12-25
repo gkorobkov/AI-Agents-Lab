@@ -68,10 +68,14 @@
       const label=document.createElement('label'); label.className='library-override-label';
       const toggle=document.createElement('input'); toggle.type='checkbox'; toggle.className='library-override'; toggle.checked=overrides.has(key); toggle.controlField=field;
       const caption=document.createElement('span'); caption.textContent=text('Переопределить','Override');
-      label.append(toggle,caption);
+      label.append(caption,toggle);
+      styleToolSwitch(toggle);
       // Separate labels avoid nesting interactive labels in the field label.
       const host=field.closest('.api-field') || field.closest('.api-toggle-row');
-      host.before(label);
+      const group=document.createElement('div');
+      group.className='library-field';
+      host.before(group);
+      group.append(host,label);
       const fieldName=host.querySelector('span')?.textContent || field.dataset.toolField || field.dataset.httpField;
       toggle.setAttribute('aria-label',text('Переопределить: ','Override: ')+fieldName);
       toggle.addEventListener('change',()=>{
@@ -85,8 +89,32 @@
     body.before(editor); editor.append(summary,body);
     const intro=document.createElement('div'); intro.className='library-tool-intro';
     const title=document.createElement('strong'); title.textContent=tool.libraryTitle || tool.libraryId;
-    const info=document.createElement('p'); info.textContent=text('Отдельная копия заготовки. По умолчанию используются готовые значения. Для изменения отметьте только нужное поле.','Independent preset copy. Ready-made values are used by default. Check only the fields you want to change.');
-    const description=document.createElement('p'); description.textContent=tool.description;
+    const info=document.createElement('p'); info.textContent=text('Отдельная копия заготовки. По умолчанию используются готовые значения. Для изменения поля включите «Переопределить».','Independent preset copy. Ready-made values are used by default. Enable Override for the fields you want to edit.');
+    const description=document.createElement('div');
+    description.className='library-description';
+    const source=body.querySelector('[data-tool-field="description"]');
+    function updateDescription() {
+      const chars=Array.from(source.value);
+      const expanded=description.querySelector('details')?.open;
+      if (chars.length<=200) { description.textContent=source.value; return; }
+      const details=document.createElement('details');
+      details.open=!!expanded;
+      const summary=document.createElement('summary');
+      const preview=document.createElement('span');
+      preview.textContent=chars.slice(0,200).join('')+'…';
+      const action=document.createElement('span');
+      action.className='description-action';
+      const sync=()=>{ action.textContent=details.open ? text('Свернуть описание','Collapse description') : text('Показать полностью','Show full description'); };
+      sync();
+      details.addEventListener('toggle',sync);
+      summary.append(preview,action);
+      const full=document.createElement('p');
+      full.textContent=source.value;
+      details.append(summary,full);
+      description.replaceChildren(details);
+    }
+    source.addEventListener('input',updateDescription);
+    updateDescription();
     const endpoint=document.createElement('code'); endpoint.textContent=(tool.http?.method || 'GET')+' '+ToolLibrary.resolveHttpUrl(tool.http);
     const detach=document.createElement('button'); detach.type='button'; detach.className='cfg-btn'; detach.textContent=text('Сделать полностью редактируемой','Make fully editable');
     detach.onclick=()=>{
@@ -94,7 +122,8 @@
       for(const key of ['libraryId','libraryTitle','libraryBase','libraryOverrides']) delete tools[index][key];
       renderOpenAITools(tools); onOpenAIToolDraftChange(); commitOpenAISettings();
     };
-    intro.append(title,info,description,endpoint,detach); editor.before(intro);
+    intro.append(title,description,endpoint,detach); editor.before(intro);
+    summary.after(info);
     if(tool.http?.auth && tool.http.auth.placement!=='none') {
       const label=document.createElement('label');label.className='api-field ym-hide-content';
       const caption=document.createElement('span');caption.textContent=text('API key инструмента · только в этой вкладке','Tool API key · this tab only');
