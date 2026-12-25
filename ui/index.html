@@ -638,6 +638,11 @@ const CFG_OPENAI_DEFAULT_AGENT = {
     flex-shrink: 0;
   }
 
+  .library-detach-action { display:flex; align-items:center; gap:5px; width:fit-content; padding:2px 4px; margin:3px 0 0; border:0; background:transparent; color:var(--text-muted); font:11px/1.4 var(--font-ui); cursor:pointer; text-align:left; }
+  .library-detach-action:hover:not(:disabled) { color:var(--text); text-decoration:underline; }
+  .library-detach-action:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
+  .library-detach-action:disabled { opacity:.5; cursor:default; }
+  .library-detach-action svg { flex:none; }
   .cfg-btn {
     background: var(--surface2);
     border: 1px solid color-mix(in srgb, var(--border) 70%, var(--text-muted));

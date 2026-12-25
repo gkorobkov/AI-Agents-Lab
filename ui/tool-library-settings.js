@@ -116,13 +116,13 @@
     source.addEventListener('input',updateDescription);
     updateDescription();
     const endpoint=document.createElement('code'); endpoint.textContent=(tool.http?.method || 'GET')+' '+ToolLibrary.resolveHttpUrl(tool.http);
-    const detach=document.createElement('button'); detach.type='button'; detach.className='cfg-btn'; detach.textContent=text('Сделать полностью редактируемой','Make fully editable');
+    const detach=document.createElement('button'); detach.type='button'; detach.className='library-detach-action'; detach.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0"/></svg>'; detach.append(document.createTextNode(text('Сделать полностью редактируемой','Make fully editable')));
     detach.onclick=()=>{
       const tools=readOpenAIForm().tools, index=[...document.querySelectorAll('.tool-definition')].indexOf(row);
       for(const key of ['libraryId','libraryTitle','libraryBase','libraryOverrides']) delete tools[index][key];
       renderOpenAITools(tools); onOpenAIToolDraftChange(); commitOpenAISettings();
     };
-    intro.append(title,description,endpoint,detach); editor.before(intro);
+    intro.append(title,description,endpoint); editor.before(intro); editor.after(detach);
     summary.after(info);
     if(tool.http?.auth && tool.http.auth.placement!=='none') {
       const label=document.createElement('label');label.className='api-field ym-hide-content';
