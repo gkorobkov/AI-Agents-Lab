@@ -420,11 +420,23 @@
     }).filter(Boolean).join('\n\n');
   }
   const builtInLabs = new Set();
+  function reportFilenamePart(value, fallback) {
+    const letters = {а:'a',б:'b',в:'v',г:'g',д:'d',е:'e',ё:'yo',ж:'zh',з:'z',и:'i',й:'y',к:'k',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ф:'f',х:'kh',ц:'ts',ч:'ch',ш:'sh',щ:'shch',ъ:'',ы:'y',ь:'',э:'e',ю:'yu',я:'ya'};
+    return value.trim().replace(/[а-яё]/gi, ch => {
+      const latin = letters[ch.toLowerCase()];
+      return ch === ch.toUpperCase() ? latin.charAt(0).toUpperCase() + latin.slice(1) : latin;
+    }).normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^A-Za-z0-9-]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 80) || fallback;
+  }
+  function reportFilename(lab, value, date, format) {
+    const day = [date.getFullYear(), String(date.getMonth()+1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-');
+    return [lab.id.replace(/-/g, '_'), 'report', reportFilenamePart(value.author, 'unknown_author'), reportFilenamePart(value.group, 'unknown_group'), day].join('_') + '.' + format;
+  }
   function exportReport(format) {
     const count = progress(selected, report);
     const assignment = reportLab(selected);
     // Keep uploaded lessons intact so their JSON files can restore a standalone course.
-    const snapshot = { ...report, exportedAt: new Date().toISOString(), progress: count, lab: builtInLabs.has(selected) ? assignment : selected };
+    const exportDate = new Date();
+    const snapshot = { ...report, exportedAt: exportDate.toISOString(), progress: count, lab: builtInLabs.has(selected) ? assignment : selected };
     let content;
     if (format === 'json') content = JSON.stringify(snapshot, null, 2);
     else if (format === 'html') {
@@ -433,12 +445,14 @@
       doc.documentElement.lang = 'ru';
       const charset = doc.createElement('meta'); charset.setAttribute('charset', 'utf-8'); doc.head.prepend(charset);
       const viewport = doc.createElement('meta'); viewport.name = 'viewport'; viewport.content = 'width=device-width, initial-scale=1'; doc.head.append(viewport);
-      doc.head.append(node('style', 'body{max-width:900px;margin:24px auto;padding:0 16px;font:14px/1.5 system-ui;color:#192036}h1{font-size:24px}h2{font-size:18px}h3{font-size:14px;margin-bottom:6px}section{border-top:1px solid #ccd3df;margin-top:18px}.condition{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f9;padding:10px;font:13px/1.5 monospace}@media print{body{margin:0;max-width:none}pre{background:none}}'));
+      doc.head.append(node('style', 'body{max-width:900px;margin:24px auto;padding:0 16px;font:14px/1.5 system-ui;color:#192036}h1{font-size:24px}h2{font-size:18px}h3{font-size:14px;margin-bottom:6px}section{border-top:1px solid #ccd3df;margin-top:18px}.task-heading{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}.task-heading p{margin:0}.condition{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f9;padding:10px;font:13px/1.5 monospace}@media print{body{margin:0;max-width:none}pre{background:none}}'));
       doc.body.append(node('h1', selected.title), node('p', `Версия: ${selected.version} · ID: ${selected.id}`), node('p', `Автор: ${report.author || 'Не указан'} · Группа / курс: ${report.group || 'Не указаны'}`), node('p', `Выгружено: ${snapshot.exportedAt} · Выполнено: ${count.completed}/${count.total}`));
       experimentsOf(assignment).forEach((experiment, index) => {
         const answer = report.answers[experiment.id], section = node('section');
-        section.append(node('h2', `${index + 1}. ${experiment.title}`), node('p', statuses[answerStatus(answer)]));
-        section.append(node('h3', 'Условие'), node('div', assignmentText(experiment.blocks), 'condition'));
+        const heading = node('div', undefined, 'task-heading');
+        heading.append(node('h2', `${index + 1}. ${experiment.title}`), node('p', statuses[answerStatus(answer)]));
+        section.append(heading);
+        section.append(node('h3', 'Задание'), node('div', assignmentText(experiment.blocks), 'condition'));
         for (const [heading, value] of [[labText('results'), answer.results], [labText('conclusion'), answer.conclusion]]) section.append(node('h3', heading), node('pre', value || 'Не заполнено'));
         doc.body.append(section);
       });
@@ -451,12 +465,13 @@
       const lines = ['# Отчёт по лабораторной', literal(selected.title), `Версия: ${selected.version} · ID: ${selected.id}`, '## Автор', literal(report.author), '## Группа / курс', literal(report.group), `Выгружено: ${snapshot.exportedAt}`, `Выполнено: ${count.completed}/${count.total}.`];
       experimentsOf(assignment).forEach((experiment, index) => {
         const answer = report.answers[experiment.id];
-        lines.push(`## Задание ${index + 1}`, literal(experiment.title), `Статус: ${statuses[answerStatus(answer)]}`, '### Условие', literal(assignmentText(experiment.blocks)), '### Результат / JSON или текст', literal(answer.results), '### Ответ и выводы', literal(answer.conclusion));
+        const safeTitle = experiment.title.replace(/[\r\n]+/g, ' ').replace(/[&<>]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;'})[ch]).replace(/[\\`*_\[\]#]/g, ch => '\\' + ch);
+        lines.push(`## ${index + 1}. ${safeTitle} — ${statuses[answerStatus(answer)]}`, '### Задание', literal(assignmentText(experiment.blocks)), '### Результат / JSON или текст', literal(answer.results), '### Ответ и выводы', literal(answer.conclusion));
       });
       lines.push('## Общий вывод', literal(report.conclusion)); content = lines.join('\n\n') + '\n';
     }
     const url = URL.createObjectURL(new Blob([content], { type: ({ json: 'application/json', html: 'text/html', md: 'text/markdown' })[format] + ';charset=utf-8' }));
-    const link = node('a'); link.href = url; link.download = `${selected.id}-report-${snapshot.exportedAt.slice(0, 10)}.${format}`; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
+    const link = node('a'); link.href = url; link.download = reportFilename(selected, report, exportDate, format); document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
     $('action-status').textContent = labText('exportReady');
   }
   // Reports store answers by stable task ID. Older Tool Calling editions had 6 or 18 tasks.
