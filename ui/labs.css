@@ -118,3 +118,8 @@ html, .app-embedded { scrollbar-width:thin; scrollbar-color:var(--border) transp
 :root[data-theme="light"] .report-toolbar .report-clear { color: #b42342; }
 .report-toolbar .report-clear:hover { border-color: currentColor; }
 .report-toolbar .report-clear svg { flex: none; }
+
+/* Compact secondary actions: retain existing dimensions. */
+.report-toolbar > button:not(.danger), #import-lab { background: var(--surface2,var(--surface)); color: var(--text); border-color: color-mix(in srgb,var(--border) 70%,var(--muted,var(--text-muted))); }
+.report-toolbar > button:not(.danger):hover:not(:disabled), #import-lab:hover:not(:disabled) { border-color: var(--cyan); }
+.report-toolbar > button:disabled, #import-lab:disabled { opacity:.55; cursor:default; }

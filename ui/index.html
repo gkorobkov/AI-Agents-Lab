@@ -639,9 +639,9 @@ const CFG_OPENAI_DEFAULT_AGENT = {
   }
 
   .cfg-btn {
-    background: transparent;
-    border: 1px solid var(--border);
-    color: var(--text-muted);
+    background: var(--surface2);
+    border: 1px solid color-mix(in srgb, var(--border) 70%, var(--text-muted));
+    color: var(--text);
     font-family: var(--font-mono);
     font-size: 10px;
     padding: 4px 10px;
@@ -651,7 +651,10 @@ const CFG_OPENAI_DEFAULT_AGENT = {
     white-space: nowrap;
     flex-shrink: 0;
   }
-  .cfg-btn:hover { background: var(--surface2); color: var(--text); border-color: var(--text-muted); }
+  .cfg-btn:hover:not(:disabled) { background: var(--surface2); color: var(--text); border-color: var(--accent2); }
+  .cfg-btn:active:not(:disabled) { background: color-mix(in srgb, var(--surface2) 85%, var(--text)); }
+  .cfg-btn:focus-visible { outline: 2px solid var(--accent2); outline-offset: 2px; }
+  .cfg-btn:disabled { background: transparent; color: var(--text-muted); border-color: var(--border); opacity: .55; cursor: default; }
   #webhook-pin-btn.active, #demo-pin-btn.active, #openai-pin-btn.active,
   #webhook-pin-btn.active:hover, #demo-pin-btn.active:hover, #openai-pin-btn.active:hover { color: var(--accent); border-color: var(--accent); background: var(--accent-dim); box-shadow: 0 0 12px rgba(79,255,176,.1); }
 
