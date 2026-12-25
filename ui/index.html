@@ -3646,7 +3646,7 @@ window.OpenAIProviderProfiles = {
 };
 function activeOpenAIRequestConfig(draft) {
   const config = window.OpenAIAgents?.requestConfig(draft ?? readOpenAIForm()) ?? draft ?? openAIConfig;
-  return {...config, tools:(config.tools || []).map(tool => window.ToolLibrary?.resolveBinding(tool) ?? tool)};
+  return {...config, tools:window.ToolLibrary?.resolveBindings(config.tools || []) ?? (config.tools || [])};
 }
 function openAIRequestEndpoint(config) {
   return getOpenAIEndpoint(config.baseUrl, config);
@@ -4373,7 +4373,7 @@ function renderOpenAITools(tools = []) {
   const container = document.getElementById('openai-tool-definitions');
   const expanded = [...container.children].map(row => row.open);
   container.innerHTML = '';
-  tools = tools.map(tool => window.ToolLibrary?.resolveBinding(tool) ?? tool);
+  tools = window.ToolLibrary?.resolveBindings(tools) ?? tools;
   tools.forEach((tool, index) => {
     const row = document.createElement('details');
     row.open = expanded[index] ?? false;
@@ -4382,6 +4382,7 @@ function renderOpenAITools(tools = []) {
     row.mcpMetadata = tool.mcp;
     row.toolHttpEndpoints = {alternativeUrl:tool.http?.alternativeUrl || '',useAlternativeUrl:!!tool.http?.useAlternativeUrl};
   row.libraryMetadata = tool.adapter ? {adapter:tool.adapter} : {};
+    if (tool.librarySourceId) row.libraryMetadata.librarySourceId=tool.librarySourceId;
     if (tool.libraryId) row.libraryMetadata = {...row.libraryMetadata,libraryId:tool.libraryId,libraryTitle:tool.libraryTitle,libraryBase:tool.libraryBase,libraryOverrides:tool.libraryOverrides || []};
     row.innerHTML = `<label class="api-field"><span>${t('openaiToolName')}</span><input class="api-input" data-tool-field="name" maxlength="64" autocomplete="off" spellcheck="false"></label><label class="api-field"><span>${t('openaiToolDescription')}</span><textarea class="api-textarea" rows="3" data-tool-field="description" autocomplete="off"></textarea></label><button class="cfg-btn tool-remove" type="button" title="${t('openaiRemoveTool')}" aria-label="${t('openaiRemoveTool')}">${toolTrashIcon()}</button><label class="api-field tool-definition-schema"><span>${t('openaiToolParameters')}</span><textarea class="api-textarea" data-tool-field="parameters" autocomplete="off" spellcheck="false"></textarea></label><div class="api-toggle-row"><span><strong>${t('openaiToolStrict')}</strong></span><label class="switch"><input type="checkbox" data-tool-field="strict"><span class="slider"></span></label></div>`;
     row.querySelector('[data-tool-field="name"]').value = tool.name || '';

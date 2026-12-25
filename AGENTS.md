@@ -189,4 +189,7 @@ Recent commits use short imperative summaries such as `add favicon`, `update sys
 
 - Compact secondary action buttons must visibly differ from disabled parameter toggles: use the common action style with normal text, neutral surface and distinct border, accent hover/focus and muted disabled state without hover. Preserve existing button heights, padding and panel density; reuse shared selectors rather than per-button overrides. Keep destructive and primary action semantics distinct.
 
-- Agent tools linked by libraryId resolve against the current library on render and request. Preserve explicit local field overrides; use the last saved snapshot only when the library record is missing and show a warning. Creating an editable copy detaches the link.
+- Agent tools are either read-only library links (libraryId) or independent editable copies (librarySourceId retains the origin for confirmed restoration). No per-field overrides; migrate legacy overrides to copies to preserve edits. Missing library records retain last saved values with a warning.
+
+- Use ui-build.cmd as the source of truth for versioning. Run ui-build.cmd for increments or ui-build.cmd --no-increment when explicitly approved; on non-Windows environments reproduce the original Node.js commands without changing their logic. Verify APP_VERSION and all top-level ui HTML local asset versions before commit.
+- Rendering settings must tolerate incomplete HTTP URLs; validate only when executing or explicitly validating a tool.

@@ -17,8 +17,6 @@
       const originalName = tool.name;
       let suffix=2;
       while (tools.some(item => item.name === tool.name)) tool.name=originalName.slice(0,58)+'_'+suffix++;
-      tool.libraryBase=clone(tool);
-      tool.libraryOverrides=tool.name !== originalName ? ['name:0'] : [];
       tools.push(tool); document.getElementById('openai-tools-enabled').checked=true;
       renderOpenAITools(tools); onOpenAIToolDraftChange(); commitOpenAISettings();
       document.getElementById('openai-tool-builder').open=true;
@@ -42,54 +40,35 @@
     return data;
   };
   window.syncLibraryOverrides = () => {
-    const enabled=document.getElementById('openai-tools-enabled').checked;
-    document.querySelectorAll('.library-override').forEach(toggle => {
-      toggle.disabled=!enabled;
-      toggle.controlField.disabled=!enabled || !toggle.checked;
+    document.querySelectorAll('.library-editor').forEach(editor=>{
+      editor.querySelectorAll('input,select,textarea,button').forEach(field=>{field.disabled=true;});
     });
-    document.querySelectorAll('.library-editor .tool-http-mapping > button, .library-editor .tool-http > .cfg-btn').forEach(button => {button.disabled=true;});
     syncOpenAIPresetReadonly();
   };
   window.decorateLibraryTool = (row,tool) => {
-    if (!tool.libraryId) return;
-    const base=tool.libraryBase || clone(tool);
-    row.libraryMetadata.libraryBase=base;
-    const overrides=new Set(tool.libraryOverrides || []);
+    if (!tool.libraryId) {
+      if (!tool.librarySourceId) return;
+      const restore=document.createElement('button'); restore.type='button'; restore.className='library-detach-action';
+      restore.textContent=text('Удалить копию и восстановить из библиотеки','Delete copy and restore from library');
+      restore.disabled=!ToolLibrary.get(tool.librarySourceId);
+      restore.onclick=async()=>{
+        if(!await AppDialog.remove(text('Удалить локальные изменения и восстановить инструмент из библиотеки?','Discard local changes and restore the library tool?')) || !row.isConnected) return;
+        const record=ToolLibrary.get(tool.librarySourceId);
+        if(!record) { toast(text('Инструмент отсутствует в библиотеке','Library tool missing')); return; }
+        const tools=readOpenAIForm().tools,index=[...document.querySelectorAll('.tool-definition')].indexOf(row);
+        tools[index]=ToolLibrary.snapshot(record.id);
+        renderOpenAITools(tools); onOpenAIToolDraftChange(); commitOpenAISettings();
+      };
+      row.querySelector('.tool-definition-body').append(restore);
+      return;
+    }
     const body=row.querySelector('.tool-definition-body');
-    const fields=[...body.querySelectorAll('[data-tool-field], [data-http-field]')];
-    fields.forEach((field,index) => {
-      const key=(field.dataset.toolField || field.dataset.httpField)+':'+index;
-      let inherited;
-      if(field.dataset.toolField) inherited=base[field.dataset.toolField];
-      else if(field.closest('.tool-http-mapping')) {
-        const mappingIndex=[...row.querySelectorAll('.tool-http-mapping')].indexOf(field.closest('.tool-http-mapping'));
-        inherited=base.http?.mappings?.[mappingIndex]?.[field.dataset.httpField];
-      } else inherited=base.http?.[field.dataset.httpField];
-      const label=document.createElement('label'); label.className='library-override-label';
-      const toggle=document.createElement('input'); toggle.type='checkbox'; toggle.className='library-override'; toggle.checked=overrides.has(key); toggle.controlField=field;
-      const caption=document.createElement('span'); caption.textContent=text('Переопределить','Override');
-      label.append(caption,toggle);
-      styleToolSwitch(toggle);
-      // Separate labels avoid nesting interactive labels in the field label.
-      const host=field.closest('.api-field') || field.closest('.api-toggle-row');
-      const group=document.createElement('div');
-      group.className='library-field';
-      host.before(group);
-      group.append(host,label);
-      const fieldName=host.querySelector('span')?.textContent || field.dataset.toolField || field.dataset.httpField;
-      toggle.setAttribute('aria-label',text('Переопределить: ','Override: ')+fieldName);
-      toggle.addEventListener('change',()=>{
-        if(toggle.checked) overrides.add(key);
-        else { overrides.delete(key); if(field.type==='checkbox')field.checked=Boolean(inherited);else field.value=inherited ?? ''; field.dispatchEvent(new Event('input',{bubbles:true})); }
-        row.libraryMetadata.libraryOverrides=[...overrides]; syncLibraryOverrides(); onOpenAIToolDraftChange(); commitOpenAISettings();
-      });
-    });
     const editor=document.createElement('details'); editor.className='library-editor';
-    const summary=document.createElement('summary'); summary.textContent=text('Посмотреть поля / переопределить выбранные','Inspect fields / override selected values');
+    const summary=document.createElement('summary'); summary.textContent=text('Посмотреть поля','Inspect fields');
     body.before(editor); editor.append(summary,body);
     const intro=document.createElement('div'); intro.className='library-tool-intro';
     const title=document.createElement('strong'); title.textContent=tool.libraryTitle || tool.libraryId;
-    const info=document.createElement('p'); info.textContent=text('Связь с инструментом из библиотеки. Изменения в библиотеке применяются автоматически. Для локального изменения поля включите «Переопределить».','Linked library tool. Library changes are applied automatically. Enable Override to change a field locally.');
+    const info=document.createElement('p'); info.textContent=text('Связь с инструментом из библиотеки. Изменения применяются автоматически. Для редактирования создайте копию.','Linked library tool. Changes apply automatically. Create a copy to edit.');
     const description=document.createElement('div');
     description.className='library-description';
     const source=body.querySelector('[data-tool-field="description"]');
@@ -115,10 +94,11 @@
     }
     source.addEventListener('input',updateDescription);
     updateDescription();
-    const endpoint=document.createElement('code'); endpoint.textContent=(tool.http?.method || 'GET')+' '+ToolLibrary.resolveHttpUrl(tool.http);
+    const endpoint=document.createElement('code'); endpoint.textContent=(tool.http?.method || 'GET')+' '+((tool.http?.useAlternativeUrl ? tool.http?.alternativeUrl : tool.http?.url) || text('HTTP URL не задан','HTTP URL not set'));
     const detach=document.createElement('button'); detach.type='button'; detach.className='library-detach-action'; detach.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0"/></svg>'; detach.append(document.createTextNode(text('Сделать редактируемую копию','Make editable copy')));
     detach.onclick=()=>{
       const tools=readOpenAIForm().tools, index=[...document.querySelectorAll('.tool-definition')].indexOf(row);
+      tools[index].librarySourceId=tool.libraryId;
       for(const key of ['libraryId','libraryTitle','libraryBase','libraryOverrides']) delete tools[index][key];
       renderOpenAITools(tools); onOpenAIToolDraftChange(); commitOpenAISettings();
     };
@@ -146,8 +126,8 @@
   function refreshBindings() {
     refreshPicker();
     const tools=readOpenAIForm().tools;
-    const resolved=tools.map(ToolLibrary.resolveBinding);
-    if (tools.some(tool=>tool.libraryId)) { renderOpenAITools(resolved); onOpenAIToolDraftChange(); }
+    const resolved=ToolLibrary.resolveBindings(tools);
+    if (tools.some(tool=>tool.libraryId || tool.librarySourceId)) { renderOpenAITools(resolved); onOpenAIToolDraftChange(); }
   }
   window.addEventListener('storage',event=>{if(event.key==='ai_tool_library_v1')refreshBindings();});
   window.addEventListener('tool-library:change',refreshBindings);
