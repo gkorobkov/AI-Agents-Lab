@@ -55,6 +55,7 @@
       row.querySelector('.tool-definition-body').prepend(origin);
       const restore=document.createElement('button'); restore.type='button'; restore.className='library-detach-action';
       restore.textContent=text('Удалить копию и восстановить «'+sourceTitle+'» из библиотеки','Delete copy and restore “'+sourceTitle+'” from library');
+      restore.title=restore.textContent;
       restore.disabled=!source;
       restore.onclick=async()=>{
         if(!await AppDialog.remove(text('Удалить локальные изменения и восстановить инструмент из библиотеки?','Discard local changes and restore the library tool?')) || !row.isConnected) return;
@@ -101,6 +102,7 @@
     updateDescription();
     const endpoint=document.createElement('code'); endpoint.textContent=(tool.http?.method || 'GET')+' '+((tool.http?.useAlternativeUrl ? tool.http?.alternativeUrl : tool.http?.url) || text('HTTP URL не задан','HTTP URL not set'));
     const detach=document.createElement('button'); detach.type='button'; detach.className='library-detach-action'; detach.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0"/></svg>'; detach.append(document.createTextNode(text('Сделать редактируемую копию','Make editable copy')));
+    detach.title=detach.textContent;
     detach.onclick=()=>{
       const tools=readOpenAIForm().tools, index=[...document.querySelectorAll('.tool-definition')].indexOf(row);
       tools[index].librarySourceId=tool.libraryId;
