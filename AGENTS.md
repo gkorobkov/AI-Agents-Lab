@@ -156,7 +156,7 @@ Match the existing inline HTML/CSS/JavaScript style in `ui/index.html`: two-spac
 
 ### Commit and deployment reporting
 
-- After every commit and push, always report the repository and branch, previous and new `APP_VERSION`, a link to the commit, and deployment status. If the version is unchanged, explicitly report the current version and the reason it was retained. Distinguish pushing to GitHub from deploying to the live site; never claim deployment without verification.
+- After every commit and push, always report the repository and branch, previous and new `APP_VERSION`, and a link to the commit. If the version is unchanged, explicitly report the current version and the reason it was retained. Report deployment status only when the user explicitly requests it; never claim deployment without verification.
 
 ### Commit approval
 
