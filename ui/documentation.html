@@ -9,6 +9,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600&family=Sora:wght@300;400;600&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="documentation.css?v=1.7.4">
+<link rel="stylesheet" href="ui-symbols.css?v=1.7.4">
+<script src="ui-symbols.js?v=1.7.4"></script>
 <script src="app-content.js?v=1.7.4"></script>
   <link rel="stylesheet" href="scrollbars.css?v=1.7.4">
 </head>
@@ -47,6 +49,7 @@
         <p class="observe" data-t="connectPrivacy" style="color:var(--text)">Личный API-ключ сохраняется в этом браузере. Не включайте его в сообщения, отчёты и скриншоты.</p>
         <p data-t="providerTableHelp">Таблица «Провайдеры» показывает имя, Base URL, состояние ключа и действия. Нажмите строку, чтобы открыть редактор 2×2: имя профиля, Base URL, API key и каталог моделей. «Добавить» создаёт профиль; иконки в строке позволяют копировать и удалять его, если удаление разрешено. Ключи скрыты; не передавайте их третьим лицам.</p>
         <h3 data-t="limitsHeading">Лимиты провайдера</h3>
+        <p class="guide-control"><span class="api-doc-ru">После нажатия «Подключиться» откройте «view logs» рядом с лимитами провайдера. Раскройте GET /models, чтобы посмотреть HTTP-статус и список моделей в «Response».</span><span class="api-doc-en">After connecting, open view logs by the limits heading. Expand GET /models for the HTTP status and model list.</span></p>
         <p data-t="limitsHelp">Раскройте «Лимиты провайдера» и нажмите кнопку обновления. Для NeuralDeep выполняется GET /v1/limits с ключом выбранного провайдера. Панель показывает доступные квоты, остатки и время сброса, если API их возвращает. Адрес запроса и отдельный флажок use Proxy находятся внутри панели. В view logs можно изучить HTTP-запрос и исходный ответ. Если провайдер не поддерживает этот endpoint, появится соответствующее сообщение.</p>
         <p><a href="https://hub.neuraldeep.ru/docs#limits-api" target="_blank" rel="noopener noreferrer">NeuralDeep · Limits API</a></p>
       </details>
@@ -58,7 +61,12 @@
 <li><a href="./?page=settings&amp;field=openai-agent-name&amp;beside=help" data-open-beside="settings"><svg class="help-element-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2h5l.5 3 2 1.2 2.8-1 2.5 4.3L20 11.4v2.2l2.3 1.9-2.5 4.3-2.8-1-2 1.2-.5 3h-5L9 20l-2-1.2-2.8 1-2.5-4.3L4 13.6v-2.2L1.7 9.5l2.5-4.3 2.8 1L9 5Z" transform="translate(0 -.5)"/><circle cx="12" cy="12" r="3.5"/></svg><span data-t="agentOpen">Откройте настройки агента →</span></a>. <span data-t="agentSelect">Выберите строку в таблице агентов или добавьте нового. Таблица показывает имя, Base URL, модель, провайдера и действия.</span></li>
 <li data-t="agentProvider">Выберите провайдера и укажите имя агента. Base URL отображается из выбранного подключения.</li>
 <li><a href="./?page=settings&amp;field=openai-agent-model&amp;beside=help" data-open-beside="settings"><svg class="help-element-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 2h5l.5 3 2 1.2 2.8-1 2.5 4.3L20 11.4v2.2l2.3 1.9-2.5 4.3-2.8-1-2 1.2-.5 3h-5L9 20l-2-1.2-2.8 1-2.5-4.3L4 13.6v-2.2L1.7 9.5l2.5-4.3 2.8 1L9 5Z" transform="translate(0 -.5)"/><circle cx="12" cy="12" r="3.5"/></svg><span data-t="connectModelLink">В поле «LLM Модель» →</span></a> <span data-t="connectModel">выберите доступную модель или введите её точное API-имя.</span></li>
-<li data-t="agentParameters">Настройте System Prompt, Temperature, Top p, Max completion tokens, n, передачу истории и Tools / function calling. Default / Custom позволяет использовать исходное или пользовательское значение там, где такой переключатель доступен.</li>
+<li data-t="agentParameters">Задайте системный промпт и параметры генерации. Для сравнения двух запусков меняйте только одно поле.</li>
+<li class="guide-control"><span class="api-doc-ru">Переключатель «Default | Custom» доступен, когда сохранённое значение отличается от исходного. Сначала измените само поле. Например, в поле «Температура» замените 0.7 на 0.2. Активным станет Custom. Нажмите Default, чтобы вернуть 0.7, затем Custom, чтобы снова получить 0.2 без повторного ввода. Так удобно сравнивать две настройки при одном промпте. Корзина удаляет сохранённый вариант Custom.</span><span class="api-doc-en">Edit Temperature from 0.7 to 0.2 first. Default restores 0.7 and Custom recalls 0.2. Both buttons require a distinct saved value. The trash button removes that value.</span></li>
+<li class="guide-control"><span class="api-doc-ru">В списке «OpenAI: AI Agent» в шапке или над полем сообщения выберите своего агента. Слегка серое имя и пометка «Требуется настройка» не мешают выбору. Перед отправкой нажмите «Настройки» рядом с именем и проверьте провайдера, Base URL, API key и модель.</span><span class="api-doc-en">Choose an agent from either chat selector, even when marked Setup required. Use the adjacent gear to check the provider, URL, API key and model before sending.</span></li>
+<li class="guide-control"><span class="api-doc-ru">В разделе «Управление ИИ-агентами» выберите строку и нажмите «Экспорт JSON». В request находится тело из предпросмотра, в agent — имя, провайдер и локальные настройки. «Импорт JSON» создаёт отдельного агента. При совпадении имён появится номер. Если провайдер не найден, его имя останется в выделенном красным поле «Провайдер». Выберите нужное подключение. Ключ провайдера и переписка не переносятся. Перед отправкой файла проверьте содержимое промпта и инструментов.</span><span class="api-doc-en">Export JSON saves the preview body in request and local settings in agent. Import JSON creates a new agent. Select a local connection if the imported provider name appears in red. Provider keys and chat history are excluded. Review prompts and tools before sharing.</span></li>
+<li class="guide-control"><span class="api-doc-ru">«Отправлять предыдущие сообщения в OpenAI API» добавляет предыдущие реплики в messages. Для независимых опытов выключите историю и «Tools / function calling». В «Предпросмотр запроса» проверьте модель, системный промпт и параметры. Сообщение пользователя добавляется при отправке.</span><span class="api-doc-en">Turn off history and tools for independent trials. Check the preview before sending. The user message is added when sent.</span></li>
+<li class="guide-control"><span class="api-doc-ru">Reasoning effort и Verbosity задают уровень рассуждения и подробность. Для Top logprobs выберите Logprobs = true. «Не отправлять» исключает поле. Чтобы исключить temperature и top_p, очистите «Температура» и «Top p».</span><span class="api-doc-en">Reasoning effort and Verbosity control effort and detail. Enable Logprobs to use Top logprobs. Omit leaves out a parameter. Clear Temperature and Top p to omit them.</span></li>
 <li data-t="agentGeneration">Раскройте «Дополнительные параметры генерации». В Stop sequences вводите по маркеру на строку. Пустые поля штрафов пропускаются, ноль отправляется. Для Response format → json_schema вставьте только схему в JSON Schema. При Stream → true появится Include usage. Сверьте предпросмотр, отправьте сообщение в Чате и раскройте Debug. Для потока сравните исходные события, время до первого текста и «SSE · Собранный ответ».</li>
 <li><a href="./?page=chat&amp;beside=help#msg-input" data-open-beside="chat"><svg class="help-element-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-2 2V11.5a9.5 9.5 0 0 1 19 0Z"/><path d="M7 10h10M7 14h6"/></svg><span data-t="connectChatLink">Перейдите в чат к полю сообщения →</span></a>. <span data-t="connectModeBefore">Убедитесь, что выбран</span> <a href="./?page=chat&amp;beside=help#transport-select-trigger" data-open-beside="chat"><svg class="help-element-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-2 2V11.5a9.5 9.5 0 0 1 19 0Z"/><path d="M7 10h10M7 14h6"/></svg><span data-t="connectModeLink">режим OpenAI API →</span></a>. <span data-t="connectSendBefore">Введите</span> «<a href="./?page=chat&amp;beside=help#msg-input" data-open-beside="chat" data-fill-message><svg class="help-element-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5H4l-2 2V11.5a9.5 9.5 0 0 1 19 0Z"/><path d="M7 10h10M7 14h6"/></svg><span data-t="connectExample">Ответь одним словом: привет →</span></a>» <span data-t="connectSend">и нажмите Enter или кнопку отправки.</span></li>
 </ol>
@@ -91,29 +99,7 @@
 <li><a href="#site-controls" data-help-highlight="nav-mcp"><svg class="help-element-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="8" y="2" width="8" height="6" rx="1"/><rect x="2" y="16" width="7" height="6" rx="1"/><rect x="15" y="16" width="7" height="6" rx="1"/><path d="M12 8v4M5.5 16v-4h13v4"/></svg>MCP</a> — подключения к MCP-серверам и их инструменты.</li>
 <li><a href="#site-controls" data-help-highlight="nav-rag"><svg class="help-element-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="9" cy="5" rx="6" ry="3"/><path d="M3 5v12c0 1.7 2.7 3 6 3M15 5v5M3 11c0 1.7 2.7 3 6 3"/><circle cx="16" cy="16" r="4"/><path d="m19 19 3 3"/></svg>RAG</a> — управление базами знаний Qdrant, векторизация и поиск.</li>
 <li><a href="#site-controls" data-help-highlight="layout"><svg class="help-element-icon" viewBox="0 0 24 16" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="2" y="2" width="20" height="12" rx="1.2"/><rect x="14" y="4" width="6" height="8" fill="currentColor" stroke="none"/><path d="M12 2v12"/></svg>Режим окон</a> — расположение следующей открываемой страницы.</li>
-<li><a href="#site-controls" data-help-highlight="debug"><svg class="help-element-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-
-      <line x1="9" y1="5" x2="6.5" y2="2.5"/>
-
-      <line x1="15" y1="5" x2="17.5" y2="2.5"/>
-
-      <circle cx="12" cy="6" r="2"/>
-
-      <rect x="8" y="8" width="8" height="10" rx="4"/>
-
-      <line x1="8" y1="11" x2="5" y2="10"/>
-
-      <line x1="8" y1="14" x2="5" y2="14"/>
-
-      <line x1="8" y1="17" x2="5.5" y2="18"/>
-
-      <line x1="16" y1="11" x2="19" y2="10"/>
-
-      <line x1="16" y1="14" x2="19" y2="14"/>
-
-      <line x1="16" y1="17" x2="18.5" y2="18"/>
-
-    </svg>Debug (жук)</a> — скрыть, свернуть или раскрыть диагностические данные.</li>
+<li><a href="#site-controls" data-help-highlight="debug"><span id="help-debug-symbol"></span>Debug (жук)</a> — скрыть, свернуть или раскрыть диагностические данные.</li>
 <li><a href="#site-controls" data-help-highlight="clear"><svg class="help-element-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
 
       <polyline points="3 6 5 6 21 6"/>
@@ -143,6 +129,10 @@
 
     </svg>Стрелка отправки</a> выполняет запрос.</li>
 <li><a href="#site-controls" data-help-highlight="suggestions"><svg class="help-element-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h16v13H9l-5 4V4Z"/><path d="M8 8h8M8 12h5"/></svg>Подсказки</a> — готовые варианты запросов. Выберите и проверьте текст перед отправкой.</li>
+<li class="guide-control"><span class="api-doc-ru">Под своим сообщением нажмите «Редактировать». Текст появится в поле ввода. Исходное сообщение останется в чате. Исправьте текст и отправьте его заново. Тот же карандаш рядом со стартовой подсказкой переносит её в поле ввода без отправки.</span><span class="api-doc-en">Use Edit under a message or beside a suggestion to copy the text into the composer. Edit it and send it as a new message.</span></li>
+<li class="guide-control"><span class="api-doc-ru">Нажмите или коснитесь полоски «Debug» под ответом, чтобы раскрыть один обмен. Кнопка «Дебаг» в верхней панели меняет вид сразу для всех ответов. Нажимайте её до нужного режима — «Дебаг раскрыт», «Только полоска дебага» или «Дебаг скрыт».</span><span class="api-doc-en">Tap the Debug bar under one reply to inspect it. Use the bug in the header to expand, collapse or hide all exchanges.</span></li>
+<li class="guide-control"><span class="api-doc-ru">В «Debug» прочитайте метод, адрес, HTTP-статус и время ответа. Раскройте строку POST. Верхний блок содержит отправленные model, messages и параметры, нижний «Response» — ответ. В режиме «Дерево» раскройте choices[0] → message → content, проверьте finish_reason и счётчики usage. «Текст» показывает JSON целиком.</span><span class="api-doc-en">Expand POST in Debug. The upper block shows the request. Response contains choices, finish_reason and usage. Switch between Tree and Text to inspect JSON.</span></li>
+<li class="guide-control"><span class="api-doc-ru">В лабе откройте «Ответ». В «Результат / JSON или текст» вставьте данные без ключей, в «Ответ и выводы» объясните наблюдения. Ответы сохраняются в браузере. «Скачать отчёт» → JSON сохраняет прогресс, «Загрузить JSON» восстанавливает его.</span><span class="api-doc-en">In Labs, record results and conclusions in each answer. Export a JSON report to restore progress later with Upload JSON.</span></li>
 <li><strong>Ответ</strong> — результат выбранного режима. Копирование сохраняет текст в буфер; Debug показывает запрос, ответ и служебные данные.</li>
 <li><strong>Tool Call</strong> — просьба LLM модели выполнить инструмент. Проверьте имя и аргументы, выполните доступный HTTP-вызов или введите результат вручную, затем продолжите с tool results.</li>
 <li><strong>Ручной/автоматический режим инструментов</strong> — управление продолжением цепочки. «Пауза» останавливает автоматическое продолжение, «Следующий шаг» запускает очередной шаг, когда эти кнопки доступны.</li></ul></details>
@@ -267,6 +257,8 @@ tx.en.securityText='Keep API keys out of URLs, messages and reports. Personal co
 
 let lang=localStorage.getItem('n8n_lang')|| (navigator.language.startsWith('ru')?'ru':'en');let activeRoute='n8n';try{if(sessionStorage.getItem('ai_help_route')==='direct')activeRoute='direct';}catch(_){}
 // Edit Russian text directly in HTML; capture it before applying translations.
+document.getElementById('help-debug-symbol').innerHTML = SVG_DEBUG_BUG_LG;
+document.querySelectorAll('.guide-control > span').forEach(el => illustrateControls(el));
 const russianContent = new Map([...document.querySelectorAll('[data-t]')].map(el => [el, el.innerHTML]));
 function applyLang(l){lang=l;localStorage.setItem('n8n_lang',l);document.documentElement.lang=l;russianContent.forEach((html,el)=>{const v=tx[l]?.[el.dataset.t];if(l==='ru'||v==null)el.innerHTML=html;else el.textContent=v});document.getElementById('lang').textContent=l==='ru'?'EN':'RU';document.title=(l==='ru'?'Помощь':'Help')+' — AI Agents Lab';renderRoute();document.querySelectorAll('[data-copy]').forEach(b=>b.textContent=copyLabel[l][0])}
 function renderRoute(){document.querySelectorAll('[data-route]').forEach(b=>{const on=b.dataset.route===activeRoute;b.classList.toggle('active',on);b.setAttribute('aria-selected',on)});const names={n8n:'n8n webhook',direct:'OpenAI API · AI Agent'};document.getElementById('route-panel').innerHTML='<small>'+(lang==='ru'?'Выбранный маршрут':'Selected route')+'</small><h3>'+names[activeRoute]+'</h3><p>'+routeText[lang][activeRoute]+'</p>'}

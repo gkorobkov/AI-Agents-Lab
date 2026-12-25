@@ -181,3 +181,8 @@ html[data-theme="light"] .panel-heading-title > span { color:#53617d; }
 @container(max-width:39.99rem) {
   #openai-settings :is(.openai-credentials,.agent-panel) { --inventory-section-inset:6px; }
 }
+
+.agent-panel .panel-section-heading { gap:6px; }
+.agent-panel .panel-section-heading > h3 { margin-inline-end:auto; }
+.agent-panel .panel-section-heading > button { margin-inline-start:0; }
+#openai-agent-provider-trigger[aria-invalid="true"] { border-color:var(--error); box-shadow:inset 0 0 0 1px var(--error); }

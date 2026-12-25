@@ -425,7 +425,17 @@
         if (!slots.includes(options.beside)) open(options.beside);
         api.openBeside('settings', panels[options.beside].frame.contentWindow);
       } else open('settings');
-      if (options.field) api.highlightField(options.field);
+      if (options.field) {
+        // At startup the agent editor replaces native selects after navigation initializes.
+        const reveal = () => {
+          if (!slots.includes('settings')) return;
+          const target = document.getElementById(options.field);
+          api.highlightField(target?.tagName === 'DETAILS' ? target.querySelector('summary') : options.field);
+        };
+        if (localStorage.getItem('n8n_consent') !== '1') document.addEventListener('app:consent',reveal,{once:true});
+        else if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded',reveal,{once:true});
+        else reveal();
+      }
     },
     highlightHelp(action, sourceWindow) {
       const targets = {
@@ -455,7 +465,8 @@
       fields.forEach(field => api.highlightField(field, { reveal: false, focus: false, scroll: field === scrollTarget }));
     },
     highlightField(id, options = {}) {
-      const field = typeof id === 'string' ? document.getElementById(id) : id;
+      const source = typeof id === 'string' ? document.getElementById(id) : id;
+      const field = source?.hidden && source.matches('select') ? document.getElementById(source.id+'-trigger') || source : source;
       if (!field || (!workspace.contains(field) && !workspace.contains(field.ownerDocument.defaultView?.frameElement) && !field.closest('body > header') && !['transport-select-trigger', 'transport-select-menu', 'mode-settings-btn', 'header-transport-select-trigger', 'header-transport-select-menu', 'header-chat-settings-btn', 'header-webhook-url', 'panel-side-btn'].includes(field.id))) return;
       for (let parent = options.reveal === false ? null : field.parentElement; parent && parent !== workspace; parent = parent.parentElement) {
         if (parent.tagName === 'DETAILS') parent.open = true;
@@ -463,7 +474,7 @@
       if (!field.getClientRects().length) return;
       const touch = mobile.matches || matchMedia('(pointer: coarse)').matches;
       if (options.scroll !== false && (options.reveal !== false || touch)) {
-        field.scrollIntoView({ block: touch ? 'center' : 'nearest', inline: 'nearest', behavior: touch ? 'smooth' : 'instant' });
+        field.scrollIntoView({ block: touch || source !== field ? 'center' : 'nearest', inline: 'nearest', behavior: touch ? 'smooth' : 'instant' });
       }
       if (options.focus !== false) field.focus({ preventScroll: true });
       field._helpAnimation?.cancel();

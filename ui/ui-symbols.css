@@ -1,0 +1,7 @@
+.guide-symbol {
+  display:inline-flex; align-items:center; vertical-align:middle; gap:4px;
+  max-width:100%; padding:1px 5px; border:1px solid var(--border); border-radius:5px;
+  font:500 .84em/1.45 var(--font-mono,var(--mono,monospace)); color:var(--accent2,var(--cyan));
+  background:var(--surface); overflow-wrap:anywhere;
+}
+.guide-symbol svg,#help-debug-symbol svg { width:16px; height:16px; flex:none; vertical-align:middle; }

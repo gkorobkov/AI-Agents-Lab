@@ -244,7 +244,7 @@ body[data-transport] .transport-selector .compact-select-trigger {width:fit-cont
 .transport-selector .transport-menu {max-height:min(50vh,320px);overflow-y:auto;}
 .transport-agent-row .compact-select-option {line-height:1.35;overflow-wrap:anywhere;}
 .transport-agent-row .compact-select-option small {display:block;font-weight:400;margin-top:3px;letter-spacing:0;}
-body[data-transport] .transport-selector .agent-incomplete,body[data-transport] .transport-selector .agent-incomplete:hover {color:var(--text-muted);}
+body[data-transport] .transport-selector .agent-incomplete,body[data-transport] .transport-selector .agent-incomplete:hover {color:color-mix(in srgb,var(--text) 55%,var(--text-muted));}
 .transport-agent-row .compact-select-option:disabled {opacity:.65;cursor:default;}
 
 /* Header controls adapt to the actual panel width, not the viewport. */

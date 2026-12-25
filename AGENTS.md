@@ -153,3 +153,7 @@ Recent commits use short imperative summaries such as `add favicon`, `update sys
 - Workspace headers keep Back, the current page icon, Swap, Maximize and Close visible. Order the right-hand controls Layout, Swap, Maximize, Close. Use actual header width to hide optional controls one at a time; prioritize Layout and then pages nearest the current page, with Forward lowest priority. Restore original order on expansion. Reuse existing SVGs and disabled states.
 
 - In Chat Completions, keep Reasoning effort, Verbosity, Logprobs and Top logprobs in that order across settings, Docs and Lab 1. Link guided experiments to their theory, offer selective hints to the relevant controls, and retain the standard result and conclusion fields for independent work.
+
+- Keep incompletely configured agents selectable in both chat menus. Use subtle muted text and a setup hint. Highlight the visible compact selector for field links and errors.
+- Reuse the same edit and Debug symbols in Chat, Lab 1 and Help. Show the real controls on first mention, explain that editing a field enables Default / Custom, and keep both guides synchronized with the interface.
+- Export the selected agent with its unmodified request preview, separate local settings and provider name. Never export provider credentials or chat history. Import as a new agent and show an unresolved provider name on the invalid selector.

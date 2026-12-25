@@ -225,6 +225,7 @@
             paragraph.append(renderLabLink(part));
           }
         });
+        if (selected.id === 'chat-completions') illustrateControls(paragraph);
         container.append(paragraph);
       }
       if (block.type === 'link') {
@@ -232,7 +233,11 @@
         const line = node('div', undefined, 'lab-link-block'); line.append(link); container.append(line);
       }
       if (block.type === 'list') {
-        const list = node(block.ordered ? 'ol' : 'ul'); block.items.forEach(item => list.append(node('li', item))); container.append(list);
+        const list = node(block.ordered ? 'ol' : 'ul'); block.items.forEach(item => {
+          const line = node('li', item);
+          if (selected.id === 'chat-completions') illustrateControls(line);
+          list.append(line);
+        }); container.append(list);
       }
       if (block.type === 'details') {
         const details = node('details'); details.open = block.open !== false; details.append(node('summary', block.title)); renderBlocks(details, block.blocks); container.append(details);
@@ -432,7 +437,10 @@
       const lab = validateLab(importedReport ? value.lab : value);
       const restored = importedReport ? validateReport(value, lab) : null;
       const existing = labs.get(lab.id);
-      if (existing && JSON.stringify(existing) !== JSON.stringify(lab)) fail('Лаба с таким id уже подключена с другим содержимым. Используйте новый id для отдельной работы.');
+      // Copy edits in Lab 1 do not invalidate answers keyed by the same task IDs.
+      const compatibleReport = restored && existing?.id === 'chat-completions' && existing.version === lab.version &&
+        JSON.stringify(experimentsOf(existing).map(task=>task.id)) === JSON.stringify(experimentsOf(lab).map(task=>task.id));
+      if (existing && !compatibleReport && JSON.stringify(existing) !== JSON.stringify(lab)) fail('Лаба с таким id уже подключена с другим содержимым. Используйте новый id для отдельной работы.');
       if (restored && !confirm('Заменить ответы этой лабораторной данными из отчёта? Текущие ответы можно предварительно экспортировать.')) return;
       if (!existing) {
         const saved = JSON.parse(localStorage.getItem(CFG_LAB_CATALOG_KEY) || '[]');

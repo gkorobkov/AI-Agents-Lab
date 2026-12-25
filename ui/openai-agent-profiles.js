@@ -69,7 +69,10 @@
   function syncProviders() {
     const profileId = activeAgent().providerId;
     const profiles = allOpenAIProfiles().map(({id,name})=>[id,name]);
-    if (profileId && !profiles.some(([id])=>id===profileId)) profiles.unshift([profileId,t('openaiAgentMissingProvider')]);
+    const current = activeAgent();
+    for (const id of new Set([profileId,current.defaults.providerId,current.custom.providerId])) {
+      if (id && !profiles.some(([key])=>key===id)) profiles.unshift([id,current.missingName || t('openaiAgentMissingProvider')]);
+    }
     const options = JSON.stringify(profiles);
     if (options !== previousProviders) {
       previousProviders = options;
@@ -131,7 +134,7 @@
   function renderInventory() {
     const items = agents.map(agent=>{
       const profile = providerProfile(agent.providerId);
-      return [agent.id,agent.name,profile?.baseUrl ?? '',agent.model,profile?.name ?? t('openaiAgentMissingProvider'),InventoryTable.isRemovalPending(rows,agent.id)];
+      return [agent.id,agent.name,profile?.baseUrl ?? '',agent.model,profile?.name ?? agent.missingName ?? t('openaiAgentMissingProvider'),InventoryTable.isRemovalPending(rows,agent.id)];
     });
     const state = JSON.stringify([lang,active,items]);
     if (state === previousRows) return;
@@ -175,8 +178,11 @@
     originalCommit();
   }
   function uniqueName(base) {
-    let candidate = base, number = 1;
-    while (agents.some(agent=>agent.name===candidate)) candidate = base+' '+(++number);
+    let candidate = base.slice(0,64), number = 1;
+    while (agents.some(agent=>agent.name.toLowerCase()===candidate.toLowerCase())) {
+      const suffix = ' '+(++number);
+      candidate = base.slice(0,64-suffix.length)+suffix;
+    }
     return candidate;
   }
   function createAgent(source) {
@@ -188,6 +194,7 @@
       providerId,model:source ? source.model : providerId===builtIn.providerId ? builtIn.model : '',
       config:source ? copy(source.config) : pick(normalizeOpenAIConfig(CFG_OPENAI_PROVIDERS[0]))
     };
+    if (source?.missingName) agent.missingName = source.missingName;
     agent.defaults = {name:agent.name,providerId:agent.providerId,model:agent.model};
     agent.custom = {};
     agents.push(agent);
@@ -195,6 +202,53 @@
     nameInput.focus();
     nameInput.select();
   }
+  $('agent-export').onclick = () => {
+    try {
+      capture();
+      const agent = activeAgent();
+      const providerName = providerProfile(agent.providerId)?.name || agent.missingName || t('openaiAgentMissingProvider');
+      const data = AgentJSON.serialize(agent.name,providerName,requestConfig(readOpenAIForm()));
+      AgentJSON.parse(data);
+      const json = JSON.stringify(data,null,2);
+      const blob = new Blob([json],{type:'application/json'});
+      if (blob.size > CFG_AGENT_FILE_MAX_BYTES) throw new Error(tr('Файл агента слишком большой.','Agent file too large.'));
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = agent.name.replace(/[^\p{L}\p{N}_. -]/gu,'_')+'.agent.json';
+      link.click();
+      setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+    } catch (error) { showPopup(error.message,{type:'warn'}); }
+  };
+  $('agent-import').onclick = () => $('agent-file').click();
+  $('agent-file').onchange = async event => {
+    const file = event.target.files[0];
+    event.target.value = '';
+    if (!file) return;
+    try {
+      if (file.size > CFG_AGENT_FILE_MAX_BYTES) throw new Error(tr('Файл агента слишком большой.','Agent file too large.'));
+      const data = AgentJSON.parse(JSON.parse((await file.text()).replace(/^\uFEFF/,'')));
+      const targets = data.config.tools.filter(tool=>tool.http?.url || tool.mcp || tool.adapter);
+      if (targets.length && !confirm(tr('В файле есть подключения инструментов. Импортируйте только доверенный файл. Продолжить?', 'This file contains tool connections. Import only trusted files. Continue?')+'\n'+targets.map(x=>x.name+' · '+(x.http?.url||x.adapter||'MCP')).join('\n'))) return;
+      const profile = allOpenAIProfiles().find(p=>p.name===data.provider);
+      const providerId = profile?.id ?? 'missing_'+crypto.randomUUID();
+      const name = uniqueName(data.name);
+      const agent = {id:'agent_'+crypto.randomUUID(),name,providerId,model:data.model,config:pick(data.config),
+        defaults:{name,providerId,model:data.model},custom:{}};
+      if (!profile) agent.missingName = data.provider;
+      capture();
+      const previous = active;
+      agents.push(agent);
+      try {
+        activate(agent.id,false);
+      } catch (error) {
+        agents.pop();
+        activate(previous,false);
+        throw error;
+      }
+      appWorkspace.highlightField(profile ? 'openai-agent-name' : 'openai-agent-provider',{error:!profile});
+      showPopup(tr('Импортирован агент ','Imported agent ')+name);
+    } catch (error) { showPopup(error instanceof SyntaxError ? tr('Некорректный JSON.','Invalid JSON.') : error.message,{type:'warn'}); }
+  };
   function confirmRemoveAgent(id) {
     const agent = byId(id);
     if (id===builtIn.id || !agent) return;
@@ -238,7 +292,7 @@
   provider.addEventListener('change',()=>{
     if (provider.value===activeAgent().providerId) return;
     remember('providerId',provider.value);
-    model.value = provider.value===activeAgent().defaults.providerId ? activeAgent().defaults.model : '';
+    if (providerProfile(activeAgent().providerId) || !activeAgent().missingName) model.value = provider.value===activeAgent().defaults.providerId ? activeAgent().defaults.model : '';
     capture();
     syncProviders();
     originalCommit();
