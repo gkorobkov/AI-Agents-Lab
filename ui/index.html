@@ -588,7 +588,6 @@ const CFG_OPENAI_DEFAULT_AGENT = {
   .tool-definition-schema { grid-column: 1 / -1; }
   .tool-definition-schema .api-textarea { min-height: 78px; }
   .tool-remove { align-self: end; min-width: 34px; height: 34px; }
-  .tool-add { margin-top: 9px; }
   .tool-results { margin-top: 10px; padding-top: 10px; border-top: 1px solid rgba(136,152,184,.18); }
   .tool-result-row { display: grid; grid-template-columns: minmax(130px,.55fr) 1.45fr; gap: 8px; margin-top: 8px; }
   .tool-result-row code { overflow-wrap: anywhere; color: var(--accent2); font: 9px/1.4 var(--font-mono); }
@@ -2309,10 +2308,17 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
         <label class="api-field"><span data-i18n="openaiForcedTool">Forced function name</span><input class="api-input" id="openai-forced-tool" type="text" value="geocode_city" maxlength="64" autocomplete="off" spellcheck="false"></label>
         <div class="api-toggle-row"><span><strong data-i18n="openaiParallelTools">Parallel tool calls</strong><small data-i18n="openaiParallelToolsHint">Allow several calls in one response</small></span><label class="switch"><input type="checkbox" id="openai-parallel-tools" checked><span class="slider"></span></label></div>
       </div>
-      <div class="tool-fold-actions"><button class="cfg-btn" id="tools-fold-toggle" type="button" onclick="toggleAllToolDefinitions()" aria-controls="openai-tool-definitions" aria-expanded="false" data-i18n="toolsExpandAll">Развернуть все функции</button></div>
-      <div class="tool-library-picker"><select class="api-input" id="tool-library-select" aria-label="Tool preset"></select><button class="cfg-btn" type="button" onclick="addLibraryTool(document.getElementById('tool-library-select').value)" data-i18n="libraryAdd">Добавить из библиотеки</button><a href="?page=tools" data-app-page="tools" data-i18n="toolLibrary">Библиотека Tools</a></div>
+      <div class="tool-fold-actions">
+        <button class="cfg-btn" id="tools-fold-toggle" type="button" onclick="toggleAllToolDefinitions()" aria-controls="openai-tool-definitions" aria-expanded="false" data-i18n="toolsExpandAll">Развернуть все функции</button>
+        <button class="cfg-btn tool-add" type="button" onclick="addOpenAITool()" data-i18n="openaiAddTool">+ Add function</button>
+      </div>
       <div class="tool-definitions" id="openai-tool-definitions"></div>
-      <button class="cfg-btn tool-add" type="button" onclick="addOpenAITool()" data-i18n="openaiAddTool">+ Add function</button>
+      <div class="tool-library-picker">
+        <label for="tool-library-select" data-i18n="libraryFunctionLabel">Add function from library:</label>
+        <select class="api-input" id="tool-library-select"></select>
+        <button class="cfg-btn" type="button" onclick="addLibraryTool(document.getElementById('tool-library-select').value)" data-i18n="libraryAdd">+ Добавить</button>
+        <a href="?page=tools" data-app-page="tools" data-i18n="toolLibrary">Библиотека Tools</a>
+      </div>
 
     </div>
   </details>
@@ -2567,7 +2573,8 @@ function copyText(text) {
 const i18n = {
   en: {
     toolLibrary: 'Tool library',
-    libraryAdd: 'Add from library',
+    libraryFunctionLabel: 'Add function from library:',
+    libraryAdd: '+ Add',
     toolsCollapseAll: 'Collapse all functions',
     toolsExpandAll: 'Expand all functions',
     openaiDocsLink: 'OpenAI compatible: description →',
@@ -2847,7 +2854,8 @@ const i18n = {
   },
   ru: {
     toolLibrary: 'Библиотека Tools',
-    libraryAdd: 'Добавить из библиотеки',
+    libraryFunctionLabel: 'Добавить функцию из библиотеки:',
+    libraryAdd: '+ Добавить',
     toolsCollapseAll: 'Свернуть все функции',
     toolsExpandAll: 'Развернуть все функции',
     openaiDocsLink: 'OpenAI compatible: описание →',

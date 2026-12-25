@@ -42,7 +42,9 @@ html[data-theme="light"] { --header-control-color: #008575; }
 .tool-definition > summary .tool-remove:hover:not(:disabled), .tool-mapping-remove:hover:not(:disabled) { color:#ff8199; border-color:currentColor; }
 .tool-definition-body { display: grid; grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr) auto; gap: 8px; padding: 9px; min-width: 0; }
 .tool-definition-body > * { min-width: 0; }
-.tool-fold-actions { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.tool-builder-body { container-type:inline-size; }
+.tool-fold-actions { display:flex; gap:6px; margin:8px 0; }
+.tool-fold-actions .cfg-btn { flex:0 1 auto; min-width:0; white-space:normal; }
 .api-docs-link { grid-column: 1 / -1; color: var(--accent2); font-size: 11px; margin: 0 0 10px; }
 #openai-profile-help { display:inline-flex; align-items:center; flex-shrink:0; }
 #openai-profile-help .api-help { margin-left:0; }
@@ -93,9 +95,18 @@ body[data-transport="demo"] #workspace #composer-context .composer-destination {
 #composer-endpoint-url { flex: 1 1 auto; min-width: 0; width: auto; height: 22px; padding: 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; color: inherit; font: inherit; line-height: 22px; text-overflow: ellipsis; cursor: text; }
 #composer-endpoint-url:focus { outline: 1px solid var(--accent2); }
 #composer-endpoint + #input-area { border-top: 0; }
-.tool-library-picker { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin:10px 0; }
+.tool-library-picker { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:10px; }
+.tool-library-picker label { font-size:11px; color:var(--text-muted); }
 .tool-library-picker select { flex:1 1 150px; min-width:0; }
 .tool-library-picker a { font-size:11px; color:var(--accent2); }
+@container (max-width: 38rem) {
+  .tool-library-picker label { flex-basis:100%; }
+}
+@container (max-width: 25rem) {
+  .tool-fold-actions .cfg-btn { padding-inline:5px; }
+  .tool-library-picker a { flex-basis:100%; }
+  .tool-library-picker select { flex-basis:0; }
+}
 .library-tool-intro { padding:10px; font-size:11px; color:var(--text-muted); }
 .library-tool-intro strong { color:var(--text); }
 .library-tool-intro code { display:block; overflow-wrap:anywhere; margin:8px 0; }

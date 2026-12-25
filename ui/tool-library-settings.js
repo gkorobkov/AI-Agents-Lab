@@ -6,7 +6,6 @@
     select.replaceChildren();
     ToolLibrary.list().forEach(record => { const option = document.createElement('option'); option.value=record.id; option.textContent=record.title; select.append(option); });
     if ([...select.options].some(option => option.value === previous)) select.value=previous;
-    select.setAttribute('aria-label',text('Инструмент из библиотеки','Tool from library'));
   }
   window.addLibraryTool = id => {
     if (localStorage.getItem('n8n_consent') !== '1') return false;
