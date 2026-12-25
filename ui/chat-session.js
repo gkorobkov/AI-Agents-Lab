@@ -11,7 +11,7 @@
         const bubble = row.querySelector('.bubble');
         const custom = row.chatHistoryPlain || row.classList.contains('tool-output-message') || row.classList.contains('site') || !!bubble?.querySelector('.tool-call-response');
         const copy = bubble?.cloneNode(true);
-        copy?.querySelectorAll('button,textarea,input,.tool-result-actions').forEach(node => node.remove());
+        copy?.querySelectorAll('button,textarea,input,.tool-result-actions,.json-toolbar,.debug-json-tree').forEach(node => node.remove());
         const time = [...(row.querySelector('.bubble-meta')?.children || [])].find(node => node.tagName === 'SPAN' && /^\d{1,2}:\d{2}/.test(node.textContent));
         return {
           role: row.classList.contains('user') ? 'user' : row.classList.contains('site') ? 'site' : 'agent',

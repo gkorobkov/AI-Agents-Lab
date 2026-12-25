@@ -120,7 +120,7 @@ Match the existing inline HTML/CSS/JavaScript style in `ui/index.html`: two-spac
 
 - Show selected RAG model metadata beside the model list with the shared JsonViewer. Compact styling may reduce spacing and font size while preserving syntax colors and expand/collapse controls. Keep the viewer within the panel and scroll long content internally.
 
-- Always render read-only JSON using the shared site `JsonViewer` component (`ui/json-viewer.js` and its CSS), with the standard syntax colors and expand/collapse behavior. Do not display JSON as uncolored plain text or introduce a separate highlighter. Editable JSON fields may remain text editors; provide the standard colored viewer for previews and results.
+- Always render read-only JSON using the shared site `JsonViewer` component (`ui/json-viewer.js` and its CSS), with the standard syntax colors and expand/collapse behavior. Do not display JSON as uncolored plain text or introduce a separate highlighter. Use the same Text / Tree and copy controls for every preview and result, including standalone JSON outside HTTP exchanges. Use JsonViewer.standalone for blocks without a heading, with controls at the top right and full copy independent of the expanded branches. Keep layout and styling shared unless the user explicitly requests a difference. Editable JSON fields may remain text editors; provide the standard colored viewer for previews and results.
 
 ## Help and Documentation UI
 

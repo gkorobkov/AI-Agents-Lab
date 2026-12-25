@@ -159,7 +159,7 @@ function renderDebugTree(container, content, options) {
     const toggle = document.createElement('span'); toggle.className = 'debug-view-toggle';
     toggle.setAttribute('role','group');
     const tree = document.createElement('div'); tree.className = 'debug-json-tree'; tree.hidden = true;
-    let content = '', mode = 'text', loaded = false;
+    let content, locale, mode = 'text', loaded = false;
     const buttons = ['text','tree'].map(view => {
       const button = document.createElement('button'); button.type = 'button'; button.dataset.view = view;
       button.onclick = event => {
@@ -175,7 +175,10 @@ function renderDebugTree(container, content, options) {
     }
     heading.insertBefore(toggle,before); pre.after(tree);
     return { update(value) {
-      content = String(value ?? ''); loaded = false; tree.replaceChildren();
+      const next = String(value ?? '');
+      if (content === next && locale === language()) return;
+      locale = language();
+      content = next; loaded = false; tree.replaceChildren();
       let valid = true;
       try { JSON.parse(content); } catch (_) { valid = false; }
       const ru = language() === 'ru';
@@ -189,5 +192,44 @@ function renderDebugTree(container, content, options) {
       show();
     }};
   }
-  window.JsonViewer = {renderText:renderDebugJson,renderTree:renderDebugTree,create,arrayWindow};
+  function copyButton(label, action) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'json-copy';
+    button.textContent = '⧉';
+    button.title = label;
+    button.setAttribute('aria-label', label);
+    button.onclick = event => {
+      event.preventDefault();
+      event.stopPropagation();
+      action();
+    };
+    return button;
+  }
+
+  // Without an HTTP heading, keep the same controls above the scrollable body.
+  const viewers = new WeakMap();
+  function standalone(host, value, {language = () => 'ru', copy = text => navigator.clipboard.writeText(text)} = {}) {
+    let state = viewers.get(host);
+    if (!state || state.root.parentNode !== host) {
+      const root = document.createElement('div');
+      root.className = 'json-standalone';
+      const heading = document.createElement('div');
+      heading.className = 'json-toolbar';
+      const pre = document.createElement('pre');
+      const button = copyButton('', () => state.copy(state.value));
+      heading.append(button);
+      root.append(heading, pre);
+      host.replaceChildren(root);
+      state = {root, button, viewer:create({pre, heading, before:button, language:() => state.locale})};
+      viewers.set(host, state);
+    }
+    state.value = value;
+    state.copy = copy;
+    state.locale = language();
+    state.button.title = state.locale === 'ru' ? 'Копировать JSON' : 'Copy JSON';
+    state.button.setAttribute('aria-label', state.button.title);
+    state.viewer.update(value);
+  }
+  window.JsonViewer = {standalone,copyButton,renderText:renderDebugJson,renderTree:renderDebugTree,create,arrayWindow};
 })();

@@ -617,10 +617,9 @@ const CFG_OPENAI_DEFAULT_AGENT = {
   .request-preview > summary { padding: 9px 11px; color: var(--text); font: 600 10px var(--font-mono); cursor: pointer; list-style-position: inside; user-select: text; }
   .request-preview[open] > summary { border-bottom: 1px solid var(--border); color: var(--accent2); }
   .request-preview[open] { min-height: 360px; }
-  .request-preview-content { display: grid; gap: 9px; padding: 10px; }
+  .request-preview-content { display: grid; grid-template-columns:minmax(0,1fr); gap: 9px; padding: 10px; }
   .request-preview-line { display: grid; grid-template-columns: 64px minmax(0, 1fr); gap: 8px; align-items: start; color: var(--text-muted); font: 9px/1.5 var(--font-mono); }
   .request-preview-line strong { color: var(--accent2); font-weight: 600; overflow-wrap: anywhere; }
-  .request-preview-code { margin: 0; max-height: 180px; overflow: auto; padding: 9px 10px; border: 1px solid rgba(136,152,184,.16); border-radius: 3px; background: var(--surface); color: var(--text); font: 9px/1.55 var(--font-mono); white-space: pre; }
   .request-preview-empty { margin: 0; color: var(--text-muted); font: 9px/1.45 var(--font-mono); }
   .request-preview-actions { display: flex; flex-wrap: wrap; gap: 7px; align-items: center; }
   .request-preview-hint { flex: 1 1 220px; color: var(--text-muted); font: 8px/1.4 var(--font-mono); }
@@ -851,7 +850,7 @@ const CFG_OPENAI_DEFAULT_AGENT = {
   .tool-http-mapping { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
   .tool-http-mapping > button { margin-bottom: 10px; }
   .tool-http-runner { grid-column: 1 / -1; min-width: 0; }
-  .tool-http-runner pre { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--text-muted); font: 10px/1.5 var(--font-mono); }
+
   .tool-http-status { margin-top: 5px; color: var(--text-muted); font: 10px/1.5 var(--font-mono); }
   .bubble-wrap > .tool-results { padding: 10px; border: 1px solid var(--border); border-radius: var(--radius-sm); background: var(--surface); }
   .tool-results[hidden], .tool-http [hidden] { display: none; }
@@ -860,13 +859,13 @@ const CFG_OPENAI_DEFAULT_AGENT = {
 .tool-response-type svg { width:16px; height:16px; flex:none; }
 .tool-call-card { margin-top:6px; min-width:0; }
 .tool-call-summary { font:11px/1.5 var(--font-mono); color:var(--text); overflow-wrap:anywhere; margin:4px 0; }
-.bubble .tool-http-runner pre.tool-request-preview { background:none; border:0; border-radius:0; box-shadow:none; padding:0; margin:6px 0; color:var(--text-muted); font:11px/1.5 var(--font-mono); white-space:pre-wrap; word-break:normal; overflow-wrap:anywhere; max-width:none; }
+.bubble .tool-http-runner .tool-request-preview { background:none; border:0; border-radius:0; box-shadow:none; padding:0; margin:6px 0; color:var(--text-muted); font:11px/1.5 var(--font-mono); white-space:pre-wrap; word-break:normal; overflow-wrap:anywhere; max-width:none; }
 .msg-row.site { justify-content:flex-end; }
 .msg-row.site .avatar { order:2; background:none; border:0; border-radius:0; color:var(--accent2); }
 .msg-row.site .bubble { border-color:color-mix(in srgb, var(--accent2) 30%, var(--border)); background:color-mix(in srgb, var(--accent2) 5%, var(--surface)); font-size:12px; }
 .tool-model-request { margin-top:6px; }
 .tool-model-request > summary { cursor:pointer; padding:5px 8px; border:1px solid var(--border); border-radius:5px; font:600 11px/1.4 var(--font-ui); }
-.tool-model-request pre { max-height:240px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:11px/1.5 var(--font-mono); }
+
 .tool-result-actions { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .bubble-wrap:has(.tool-call-response) { width:min(100%, 900px); }
 .bubble:has(.tool-call-response) { max-width:none; }
@@ -878,7 +877,7 @@ const CFG_OPENAI_DEFAULT_AGENT = {
 .bubble .tool-action-button:hover:not(:disabled) { background:color-mix(in srgb, var(--accent2) 24%, var(--surface)); }
 .bubble .tool-action-button:focus-visible { outline:2px solid var(--accent2); outline-offset:2px; }
 .bubble .tool-action-button:disabled { opacity:1; cursor:default; color:var(--text-muted); border-color:var(--border); background:var(--surface2); box-shadow:none; }
-.tool-output-message .bubble pre { background:none; border:0; border-radius:0; padding:0; max-height:320px; overflow:auto; white-space:pre-wrap; overflow-wrap:anywhere; font:12px/1.5 var(--font-mono); }
+
 .tool-output-message summary { cursor:pointer; margin-top:8px; font-size:12px; }
   /* Segmented control (lang / theme) */
   .seg-ctrl {
@@ -1063,6 +1062,7 @@ const CFG_OPENAI_DEFAULT_AGENT = {
     opacity: 1;
     padding: 2px; line-height: 1;
   }
+  .bubble > .json-standalone + .bubble-copy-btn { display:none; }
   .bubble-copy-btn:hover { color: var(--accent2); }
   .bubble-copy-btn svg { width: 13px; height: 13px; }
   .msg-row.user .bubble {
@@ -1104,7 +1104,7 @@ const CFG_OPENAI_DEFAULT_AGENT = {
     white-space: pre-wrap;
     line-height: 1.5;
   }
-  html[data-theme="light"] .bubble pre { background: rgba(0,0,0,0.05); }
+  html[data-theme="light"] .bubble pre:not(.json-standalone > pre) { background: rgba(0,0,0,0.05); }
 
   /* ── DEBUG BLOCK ── */
   .debug-block-wrap {
@@ -1167,7 +1167,7 @@ const CFG_OPENAI_DEFAULT_AGENT = {
   }
   .debug-block summary .dbg-copy:hover { color: var(--accent2); }
   .debug-block summary .dbg-copy svg { width: 11px; height: 11px; }
-  .debug-block pre:not(.http-debug-section > pre) {
+  .debug-block pre:not(.http-debug-section > pre,.json-standalone > pre) {
     margin: 0;
     padding: 8px 13px 10px;
     background: rgba(0,0,0,0.2);
@@ -1178,7 +1178,7 @@ const CFG_OPENAI_DEFAULT_AGENT = {
     border-radius: 0 0 12px 12px;
     font-size: 11px;
   }
-  html[data-theme="light"] .debug-block pre:not(.http-debug-section > pre) { background: rgba(0,0,0,0.04); }
+  html[data-theme="light"] .debug-block pre:not(.http-debug-section > pre,.json-standalone > pre) { background: rgba(0,0,0,0.04); }
   .debug-block { width: min(760px, 100%); }
   .debug-package { padding: 0 8px 9px; border-top: 1px solid var(--border); }
   .debug-section { margin-top: 7px; border: 1px solid rgba(136,152,184,.2); border-radius: 8px; overflow: hidden; background: var(--bg); }
@@ -2009,11 +2009,7 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
 #messages details > summary:hover { background:color-mix(in srgb, var(--accent2) 9%, transparent); color:var(--accent2); }
 #messages details > summary:focus-visible { outline:1px solid var(--accent2); outline-offset:2px; }
 #messages .debug-json-node > summary { padding:1px 0; border:0; background:transparent; }
-#messages .chat-data, #messages .debug-block pre:not(.http-debug-section > pre), #messages .tool-model-request pre { color:var(--text-muted); font:11px/1.6 var(--font-mono); white-space:pre-wrap; overflow-wrap:anywhere; word-break:normal; }
-#messages .chat-data .json-key { color:#89b6cb; }
-#messages .chat-data .json-string { color:#b8e7b3; }
-#messages .chat-data .json-number { color:#c5af91; }
-#messages .chat-data .json-literal { color:#b4a3c7; }
+#messages .chat-data, #messages .debug-block pre:not(.http-debug-section > pre,.json-standalone > pre) { color:var(--text-muted); font:11px/1.6 var(--font-mono); white-space:pre-wrap; overflow-wrap:anywhere; word-break:normal; }
 </style>
 <link rel="stylesheet" href="compact-select.css?v=1.7.4">
 <link rel="stylesheet" href="inventory-table.css?v=1.7.4">
@@ -2327,9 +2323,9 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
     <div class="request-preview-content">
       <div class="request-preview-line"><span data-i18n="requestMethod">Endpoint</span><strong id="openai-preview-endpoint"></strong></div>
       <div class="request-preview-line"><span data-i18n="requestHeaders">Headers</span><code id="openai-preview-headers">Content-Type: application/json<br>Authorization: Bearer $OPENAI_API_KEY</code></div>
-      <div><div class="request-preview-line"><span data-i18n="requestBody">JSON body</span></div><pre class="request-preview-code" id="openai-preview-json"></pre></div>
+      <div><div class="request-preview-line"><span data-i18n="requestBody">JSON body</span></div><div id="openai-preview-json"></div></div>
       <p class="request-preview-empty" id="openai-preview-empty" data-i18n="requestEmpty">The message field is empty, so no user message is added to the preview.</p>
-      <div class="request-preview-actions"><button class="cfg-btn" type="button" onclick="copyOpenAIRequestJson()" data-i18n="copyJson">Copy JSON</button><button class="cfg-btn" type="button" onclick="copyOpenAICurl()" data-i18n="copyCurl">Copy cURL</button><span class="request-preview-hint" data-i18n="devtoolsHint">The real API key is used only at send time and is never shown here.</span></div>
+      <div class="request-preview-actions"><button class="cfg-btn" type="button" onclick="copyOpenAICurl()" data-i18n="copyCurl">Copy cURL</button><span class="request-preview-hint" data-i18n="devtoolsHint">The real API key is used only at send time and is never shown here.</span></div>
     </div>
   </details>
     </div>
@@ -2714,7 +2710,6 @@ const i18n = {
     requestHeaders:     'Headers',
     requestBody:        'JSON body',
     requestEmpty:       'The message field is empty, so no user message is added to the preview.',
-    copyJson:           'Copy JSON',
     copyCurl:           'Copy cURL',
     copiedJson:         'Request JSON copied',
     copiedCurl:         'cURL command copied',
@@ -2995,7 +2990,6 @@ const i18n = {
     requestHeaders:     'Заголовки',
     requestBody:        'Тело JSON',
     requestEmpty:       'Поле сообщения пусто, поэтому сообщение пользователя не добавлено в предпросмотр.',
-    copyJson:           'Копировать JSON',
     copyCurl:           'Копировать cURL',
     copiedJson:         'JSON запроса скопирован',
     copiedCurl:         'Команда cURL скопирована',
@@ -4259,7 +4253,7 @@ function attachToolHttpRunner(row, input, call, turn) {
   if (tool?.mcp) { window.attachMcpRunner?.(row, input, call, turn, tool); return; }
   if (!tool?.http?.url) return;
   const box = document.createElement('div'); box.className = 'tool-http-runner';
-  const preview = document.createElement('pre'); const status = document.createElement('div'); status.className = 'tool-http-status'; status.setAttribute('role', 'status');
+  const preview = document.createElement('div'); const status = document.createElement('div'); status.className = 'tool-http-status'; status.setAttribute('role', 'status');
   const run = document.createElement('button'); run.type = 'button'; run.className = 'cfg-btn tool-action-button tool-run-button'; run.textContent = toolHttpText('Вызвать инструмент с параметром от LLM модели', 'Call tool with model arguments');
   let request;
   try {
@@ -4688,12 +4682,20 @@ function updateOpenAIRequestPreview() {
     : 'Content-Type: application/json\nAuthorization: Bearer $OPENAI_API_KEY';
   document.getElementById('openai-preview-endpoint').textContent = isServerOpenAIProfile(config) ? 'POST · Default LLM Provider' : `POST ${preview.endpoint}`;
   document.getElementById('openai-preview-headers').innerHTML = headers.replace(/\n/g, '<br>');
-  json.textContent = JSON.stringify(preview.body, null, 2);
+  showJson(json, JSON.stringify(preview.body, null, 2), 'copiedJson');
   document.getElementById('openai-preview-empty').hidden = !!preview.currentText || !!preview.body?.messages?.length;
 }
-function copyOpenAIRequestJson() {
-  const preview = getOpenAIRequestPreviewData();
-  copyText(JSON.stringify(preview.body, null, 2)).then(() => toast(t('copiedJson')));
+function showJson(host, text, message = 'toastCopiedMsg') {
+  JsonViewer.standalone(host, text, {
+    language: () => lang,
+    copy: value => copyText(value).then(() => toast(t(message)))
+  });
+}
+function tryShowJson(host, text) {
+  if (!/^\s*[\[{]/.test(text)) return false;
+  try { JSON.parse(text); } catch (_) { return false; }
+  showJson(host, text);
+  return true;
 }
 function shellQuote(value) {
   return "'" + value.replace(/'/g, "'\"'\"'") + "'";
@@ -5345,13 +5347,18 @@ function extractLegacyReplyPayload(content, enabled = true) {
   return null;
 }
 
-function renderAgentText(raw, allowHtml = true) {
-  if (!raw) return '';
-  const withHtml = typeof raw === 'string' ? raw : String(raw);
-  const jsonText = withHtml.trim().replace(/^```(?:json)?\s*\n([\s\S]*?)\n```$/i, '$1');
-  if (/^[\[{]/.test(jsonText)) {
-    try { JSON.parse(jsonText); const pre = document.createElement('pre'); pre.className = 'chat-data'; renderDebugJson(pre,jsonText); return pre.outerHTML; } catch (_) {}
+function renderAgentContent(host, raw, allowHtml = true) {
+  const text = String(raw ?? '');
+  const json = text.trim().replace(/^```(?:json)?\s*\n([\s\S]*?)\n```$/i, '$1');
+  if (tryShowJson(host, json)) return;
+  host.innerHTML = renderAgentText(text, allowHtml);
+  for (const pre of host.querySelectorAll('pre')) {
+    const block = document.createElement('div');
+    if (tryShowJson(block, pre.textContent)) pre.replaceWith(block);
   }
+}
+
+function renderAgentText(withHtml, allowHtml) {
   // Some webhook parsers escape <br> while preserving the other HTML tags.
   const htmlText = allowHtml ? withHtml.replace(/&lt;br\s*\/?&gt;/gi, '<br>') : withHtml;
   if (allowHtml && /<[a-z]/i.test(htmlText)) {
@@ -5488,6 +5495,13 @@ function createAgentIcon() {
   return icon;
 }
 
+function messageText(bubble) {
+  if (!bubble.querySelector('.json-standalone')) return bubble.innerText || bubble.textContent;
+  const clone = bubble.cloneNode(true);
+  clone.querySelectorAll('.json-standalone').forEach(node => node.replaceWith(node.querySelector('pre').textContent));
+  return clone.textContent;
+}
+
 function appendMessage(role, text, provenance = '') {
   messagesEl.classList.add('has-chat');
   const row = document.createElement('div');
@@ -5506,13 +5520,13 @@ function appendMessage(role, text, provenance = '') {
   const bubble = document.createElement('div');
   bubble.className = 'bubble';
   if (role === 'agent') {
-    bubble.innerHTML = renderAgentText(text);
+    renderAgentContent(bubble, text);
     const copyBtn = document.createElement('button');
     copyBtn.className = 'bubble-copy-btn';
     copyBtn.title = t('btnCopy');
     copyBtn.innerHTML = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`;
     copyBtn.onclick = () => {
-      const txt = bubble.innerText || bubble.textContent;
+      const txt = messageText(bubble);
       copyText(txt).then(() => toast(t('toastCopiedMsg')));
     };
     bubble.appendChild(copyBtn);
@@ -5542,8 +5556,8 @@ function addResponseView(row, rawReply, parsed = null) {
   function render() {
     if (toggle.checked) {
       const rendered = parsed ? parsed.reply_html || parsed.text || rawReply : rawReply;
-      bubble.innerHTML = renderAgentText(rendered);
-    } else {
+      renderAgentContent(bubble, rendered);
+    } else if (!tryShowJson(bubble, rawReply)) {
       const plain = document.createElement('span');
       plain.className = 'plain';
       plain.textContent = rawReply;
@@ -5604,7 +5618,7 @@ function appendDebugLegacy(row, debugData) {
     body.textContent = content;
     body.style.cssText = DBG_STYLE + 'font-size:11px;';
   } else {
-    body.innerHTML = renderAgentText(content);
+    renderAgentContent(body, content);
     body.style.cssText = DBG_STYLE + 'font-size:13px;line-height:1.55;';
   }
   details.appendChild(summary);
@@ -5746,7 +5760,8 @@ function formatDebugSummary(contract) {
 }
 
 function renderServerDebug(container, value) {
-  if (typeof value !== 'string') { renderDebugJson(container, JSON.stringify(value, null, 2)); return; }
+  if (typeof value !== 'string') { showJson(container, JSON.stringify(value, null, 2)); return; }
+  if (tryShowJson(container, value)) return;
   const template = document.createElement('template');
   template.innerHTML = value;
   const allowed = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'CODE', 'PRE', 'BR', 'P', 'UL', 'OL', 'LI', 'H2', 'H3', 'BLOCKQUOTE']);
@@ -5754,9 +5769,13 @@ function renderServerDebug(container, value) {
   const append = (parent, node) => {
     if (node.nodeType === Node.TEXT_NODE) { parent.appendChild(document.createTextNode(node.textContent)); return; }
     if (node.nodeType !== Node.ELEMENT_NODE || omitted.has(node.tagName)) return;
+    if (node.tagName === 'PRE' || node.tagName === 'CODE') {
+      const block = document.createElement('div');
+      if (tryShowJson(block, node.textContent)) { parent.append(block); return; }
+    }
     const target = allowed.has(node.tagName) ? document.createElement(node.tagName.toLowerCase()) : parent;
     if (target !== parent) parent.appendChild(target);
-    if (node.tagName === 'CODE' || node.tagName === 'PRE') { renderDebugJson(target, node.textContent); return; }
+    if (node.tagName === 'CODE' || node.tagName === 'PRE') { target.textContent = node.textContent; return; }
     node.childNodes.forEach(child => append(target, child));
   };
   template.content.childNodes.forEach(node => append(container, node));
@@ -5770,19 +5789,16 @@ function debugContractSections(contract, responseBadge = 'debugServerProvided') 
 
   return sections;
 }
-function renderDebugJson(container, content, format = true) { JsonViewer.renderText(container, content, format); }
 function renderChatData(container, text) {
   container.replaceChildren();
   container.classList.add('chat-data');
   const start = container.classList.contains('tool-call-summary') ? text.indexOf(' · ') + 3 : text.search(/[\[{]/);
   if (start >= 0) {
-    try {
-      JSON.parse(text.slice(start));
-      container.append(document.createTextNode(text.slice(0,start)));
-      const json = document.createElement('span');
-      renderDebugJson(json,text.slice(start), !container.classList.contains('tool-call-summary'));
-      container.append(json); return;
-    } catch (_) {}
+    const json = document.createElement('div');
+    if (tryShowJson(json, text.slice(start))) {
+      container.append(text.slice(0,start), json);
+      return;
+    }
   }
   const pattern = /([\w.-]+)( = )("(?:\\.|[^"\\])*"|-?\d+(?:\.\d+)?|true|false|null)/g;
   let offset = 0;
@@ -5794,7 +5810,6 @@ function renderChatData(container, text) {
   }
   container.append(document.createTextNode(text.slice(offset)));
 }
-function renderDebugTree(container, content) { JsonViewer.renderTree(container, content); }
 function debugText(value) { return typeof value === 'string' ? value : JSON.stringify(value, null, 2); }
 
 let pendingNetworkDebug = null;
@@ -6046,7 +6061,7 @@ function appendDebug(row, debugData) {
         title.textContent = lang === 'ru' ? 'SSE · Собранный ответ' : 'SSE · Assembled response';
         const body = document.createElement('div');
         assembled.append(title, body);
-        renderDebugJson(body, JSON.stringify(safeContract.raw_response, null, 2));
+        showJson(body, JSON.stringify(safeContract.raw_response, null, 2));
         packageEl.append(assembled);
       }
       return;
@@ -6083,8 +6098,9 @@ function appendDebug(row, debugData) {
         value.className = 'debug-field-value'; value.textContent = line.slice(split + 1);
         field.append(label, value);
       });
-    } else renderDebugJson(pre, content);
+    }
     section.appendChild(pre);
+    if (safeSection.id !== 'summary') JsonViewer.create({pre,heading,before:sectionCopy,language:() => lang}).update(content);
     if (safeSection.id === 'summary') {
       if (safeContract.trace != null && safeContract.trace !== '') {
         const body = document.createElement('div'); body.className = 'debug-server-trace-content';
@@ -6099,7 +6115,7 @@ function appendDebug(row, debugData) {
         const body = document.createElement('div'); body.className = 'debug-reasoning-content';
         body.tabIndex = 0;
         body.setAttribute('role', 'region'); body.setAttribute('aria-label', label.textContent);
-        body.innerHTML = renderAgentText(reasoning, false);
+        renderAgentContent(body, reasoning, false);
         block.append(label, body); section.appendChild(block);
       }
     }
@@ -6270,7 +6286,7 @@ function getOpenAIContext(currentText, includeContext = openAIConfig.includeCont
     if (row.dataset.openaiMessage) try { return [JSON.parse(row.dataset.openaiMessage)]; } catch (_) {}
     const bubble = row.querySelector('.bubble');
     if (!bubble || row.dataset.requestDebug || bubble.classList.contains('error')) return [];
-    return [{ role: row.classList.contains('user') ? 'user' : 'assistant', content: bubble.innerText.trim() }];
+    return [{ role: row.classList.contains('user') ? 'user' : 'assistant', content: messageText(bubble).trim() }];
   }).filter(Boolean);
   const last = context[context.length - 1];
   if (last?.role === 'user' && last.content === currentText) context.pop();
@@ -6375,7 +6391,7 @@ function advanceToolChain() {
   let button, label;
   if (missing) {
     const input = [...document.querySelectorAll('#openai-tool-results [data-tool-call-id]')].find(input => input.dataset.toolCallId === missing.id);
-    button = input?.closest('.tool-call-card')?.querySelector('.tool-http-runner button');
+    button = input?.closest('.tool-call-card')?.querySelector('.tool-http-runner .tool-run-button');
     label = toolHttpText('Вызов ', 'Calling ') + missing.function.name;
   } else {
     button = [...turn.returnButtons].find(button => button.isConnected && !button.disabled);
@@ -6412,7 +6428,7 @@ function syncToolReturnButtons(turn) {
   const ready = pendingOpenAIToolTurn === turn && !isThinking && !turn.controllers.size && turn.toolCalls.every(call => turn.results.has(call.id));
   turn.returnButtons.forEach(button => {
     button.disabled = !ready;
-    const preview = button.closest('.bubble')?.querySelector('.tool-model-request pre');
+    const preview = button.closest('.bubble')?.querySelector('.tool-model-request > div');
     if (preview) renderChatData(preview,toolModelRequestPreview(turn));
     button.textContent = turn.toolCalls.length > 1 ? toolHttpText('Вызвать LLM модель с результатами функций', 'Call model with function results') : toolHttpText('Вызвать LLM модель с результатом функции', 'Call model with function result');
     button.title = ready ? toolHttpText('LLM Модель получит результат инструмента и продолжит ответ на исходный вопрос.', 'The model will receive the tool result and continue answering the original question.') : toolHttpText('Дождитесь результатов всех вызовов инструмента.', 'Wait for all tool call results.');
@@ -6455,7 +6471,7 @@ function showOpenAIToolResults(toolCalls, payload, assistantMessage, chatRow, co
       const requestInfo = document.createElement('div'); requestInfo.className = 'tool-result-request'; renderChatData(requestInfo,input.httpPreview || ''); requestInfo.hidden = !input.httpPreview;
       const details = document.createElement('details'); details.open = true;
       const summary = document.createElement('summary'); summary.textContent = toolHttpText('Ответ сервера', 'Server response');
-      const code = document.createElement('pre'); code.textContent = input.value;
+      const code = document.createElement('div');
       renderChatData(code,input.value);
       details.append(summary,code);
       const note = document.createElement('div'); note.className = 'tool-http-status'; note.textContent = toolHttpText('Результат получен от инструмента. Обратно LLM модели пока не отправлен.', 'Received from the tool. Not sent back to the model.');
@@ -6466,7 +6482,7 @@ function showOpenAIToolResults(toolCalls, payload, assistantMessage, chatRow, co
       const actions = document.createElement('div'); actions.className = 'tool-result-actions'; actions.append(send);
       const modelRequest = document.createElement('details'); modelRequest.className = 'tool-model-request';
       const requestLabel = document.createElement('summary'); requestLabel.textContent = toolHttpText('Показать запрос к LLM модели', 'Show request to the LLM model');
-      const requestCode = document.createElement('pre'); modelRequest.append(requestLabel,requestCode);
+      const requestCode = document.createElement('div'); modelRequest.append(requestLabel,requestCode);
       bubble.replaceChildren(heading,requestInfo,details,note,modelRequest,actions); if (copy) bubble.append(copy);
       syncToolReturnButtons(turn);
       messagesEl.scrollTop = messagesEl.scrollHeight;
@@ -6514,7 +6530,7 @@ async function continueOpenAIWithToolResults() {
   const siteStatus = document.createElement('div'); siteStatus.className = 'tool-http-status'; siteStatus.setAttribute('role','status'); siteStatus.textContent = toolHttpText('Запрос отправляется…', 'Sending request…');
   const siteDetails = document.createElement('details'); siteDetails.className = 'tool-model-request';
   const siteSummary = document.createElement('summary'); siteSummary.textContent = toolHttpText('Показать запрос к LLM модели', 'Show request to the LLM model');
-  const siteCode = document.createElement('pre'); renderChatData(siteCode,toolModelRequestPreview(turn)); siteDetails.append(siteSummary,siteCode);
+  const siteCode = document.createElement('div'); renderChatData(siteCode,toolModelRequestPreview(turn)); siteDetails.append(siteSummary,siteCode);
   siteBubble.replaceChildren(siteTitle,siteText,siteDetails,siteStatus);
   const siteAvatar = siteRow.querySelector('.avatar'); siteAvatar.classList.add('http-avatar'); siteAvatar.setAttribute('aria-label',toolHttpText('Запрос сайта', 'Site request'));
   siteAvatar.innerHTML = '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="3"/><path d="M3 11h26M19 8h2m2 0h2M9 19h14m-4-4 4 4-4 4"/></svg>';

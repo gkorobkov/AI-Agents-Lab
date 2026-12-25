@@ -30,13 +30,16 @@
   const text=value=>typeof value==='string'?value:JSON.stringify(value,null,2);
   function section({kind,request={},response={},data,language=()=> 'ru',showChatSessionId=false}){
     const ru=language()==='ru',root=el('details',null,'http-debug-section');root.dataset.section=kind;root.open=true;
-    const heading=el('summary',null,'http-debug-heading'),caption=el('span',null,'http-debug-caption'),copy=el('button','⧉','http-debug-copy');
+    const heading=el('summary',null,'http-debug-heading'),caption=el('span',null,'http-debug-caption'),copy=JsonViewer.copyButton(
+      (ru?'Копировать ':'Copy ')+(kind==='request'?(ru?'запрос':'request'):'Response'),
+      () => navigator.clipboard.writeText((kind==='request'?[request.method,clean(request.endpoint||request.url)].filter(Boolean).join(' ')+'\n':'')+text(headers)+(hasBody?'\n'+content:'')).catch(()=>{})
+    );
+    copy.classList.add('http-debug-copy');
     if(kind==='request'){
       const url=clean(request.endpoint||request.url)||'—';
       const address=el('strong',url,'http-debug-url');address.title=url;
       caption.append(el('strong',request.method?.toUpperCase()||'—'),address);
     } else caption.textContent='Response';
-    copy.type='button';copy.title=ru?'Копировать':'Copy';copy.setAttribute('aria-label',copy.title+' '+(kind==='request'?(ru?'запрос':'request'):'Response'));
     heading.append(caption,copy);root.append(heading);
     const pair=(host,key,value)=>{if(value==null||value==='')return;const row=el('div',null,'debug-summary-field');row.append(el('span',key+': ','debug-field-name'),el('span',String(value),'debug-field-value'));host.append(row);};
     const headers=clean(kind==='request'?request.headers||{}:response.headers||{});
@@ -57,7 +60,6 @@
     const content=hasBody?text(safeBody):'';
     if(hasBody){const pre=el('pre');root.append(pre);JsonViewer.create({pre,heading,before:copy,language}).update(content);}
     else if(kind==='response')root.append(el('p','N/A','http-debug-unavailable'));
-    copy.onclick=event=>{event.preventDefault();event.stopPropagation();navigator.clipboard.writeText((kind==='request'?[request.method,clean(request.endpoint||request.url)].filter(Boolean).join(' ')+'\n':'')+text(headers)+(hasBody?'\n'+content:'')).catch(()=>{});};
     return root;
   }
   function record(entry,language=()=> 'ru',{open=true,showChatSessionId=false}={}){
