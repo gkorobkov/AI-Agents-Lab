@@ -153,6 +153,11 @@ Match the existing inline HTML/CSS/JavaScript style in `ui/index.html`: two-spac
 - For a purely minor change, such as a typo, formatting or a small wording adjustment, ask whether to bump the version before committing. Keep the current version unless the user approves the bump. If commit approval is also needed, combine both questions.
 - Include the version change and matching local CSS and JS cache versions in the same commit. Use `ui-build.cmd` or its equivalent and verify the diff. Use `--no-increment` for repeated builds of the same change to avoid a second bump.
 
+
+### Commit and deployment reporting
+
+- After every commit and push, always report the repository and branch, previous and new `APP_VERSION`, a link to the commit, and deployment status. If the version is unchanged, explicitly report the current version and the reason it was retained. Distinguish pushing to GitHub from deploying to the live site; never claim deployment without verification.
+
 ### Commit approval
 
 Create a Git commit only after the user explicitly approves committing the current changes. Leave changes uncommitted when approval has not been given. A request to implement, fix, or test changes does not authorize a commit.
