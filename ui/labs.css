@@ -114,6 +114,7 @@ html, .app-embedded { scrollbar-width:thin; scrollbar-color:var(--border) transp
 .answer-field textarea[id^="results-"] { font-family:var(--mono); font-size:12px; }
 
 /* Destructive report action, distinct from export. */
-.report-toolbar .report-clear { color: #fff; background: #b91c1c; border: 1px solid #ef4444; font-weight: 600; }
-.report-toolbar .report-clear:hover { background: #991b1b; color: #fff; }
-.report-toolbar .report-clear:focus-visible { outline: 2px solid #ef4444; outline-offset: 3px; }
+.report-toolbar .report-clear { display: inline-flex; align-items: center; gap: 6px; color: #ff8199; font-size: 13px; font-weight: 400; padding: 8px 11px; }
+:root[data-theme="light"] .report-toolbar .report-clear { color: #b42342; }
+.report-toolbar .report-clear:hover { border-color: currentColor; }
+.report-toolbar .report-clear svg { flex: none; }

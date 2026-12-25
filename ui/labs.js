@@ -290,17 +290,19 @@
       button.append(icon, node('span', ({ md: 'Markdown', json: 'JSON', html: 'HTML' })[format]), node('small', '.' + format));
       button.addEventListener('click', () => { exportReport(format); picker.open = false; trigger.focus(); }); panel.append(button);
     }
-    const clear = node('button', '🗑 Очистить поля', 'report-clear'); clear.type = 'button';
+    const clear = node('button', undefined, 'report-clear danger'); clear.type = 'button';
+    clear.innerHTML = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7M14 10v7"/></svg>';
+    clear.append(node('span', 'Очистить поля'));
     clear.addEventListener('click', clearReport); bar.append(clear);
     return bar;
   }
   async function clearReport() {
     const target = selected, current = report;
-    if (!await AppDialog.ask('Все ответы, результаты и выводы текущей лабораторной будут удалены. Автор и группа сохранятся. Это действие нельзя отменить.', {title:'Очистить все поля лабораторной?', action:'Очистить всё', danger:true})) return;
+    if (!await AppDialog.ask('Все поля текущей лабораторной, включая автора, группу, ответы, результаты и выводы, будут очищены. Это действие нельзя отменить.', {title:'Очистить все поля лабораторной?', action:'Очистить всё', danger:true})) return;
     if (selected !== target || report !== current) return;
-    report = {...emptyReport(target), author:current.author, group:current.group};
+    report = emptyReport(target);
     storageError = ''; renderLab(); saveReport();
-    $('action-status').textContent = storageError || 'Поля очищены. Автор и группа сохранены.';
+    $('action-status').textContent = storageError || 'Все поля очищены.';
   }
   document.addEventListener('pointerdown', event => { document.querySelectorAll('.report-download[open]').forEach(picker => { if (!picker.contains(event.target)) picker.open = false; }); });
   function renderLab() {
