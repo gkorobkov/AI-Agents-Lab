@@ -226,7 +226,7 @@
             paragraph.append(renderLabLink(part));
           }
         });
-        if (['chat-completions','tool-calling'].includes(selected.id)) illustrateControls(paragraph);
+        if (['chat-completions','tool-calling','tool-agents'].includes(selected.id)) illustrateControls(paragraph);
         container.append(paragraph);
       }
       if (block.type === 'link') {
@@ -236,7 +236,7 @@
       if (block.type === 'list') {
         const list = node(block.ordered ? 'ol' : 'ul'); block.items.forEach(item => {
           const line = node('li', item);
-          if (['chat-completions','tool-calling'].includes(selected.id)) illustrateControls(line);
+          if (['chat-completions','tool-calling','tool-agents'].includes(selected.id)) illustrateControls(line);
           list.append(line);
         }); container.append(list);
       }
@@ -459,6 +459,17 @@
     const link = node('a'); link.href = url; link.download = `${selected.id}-report-${snapshot.exportedAt.slice(0, 10)}.${format}`; document.body.append(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 10000);
     $('action-status').textContent = labText('exportReady');
   }
+  // Reports store answers by stable task ID. Older Tool Calling editions had 6 or 18 tasks.
+  function matchesReportTasks(existing, imported) {
+    const ids = experimentsOf(imported).map(task => task.id).join(',');
+    const tasks = experimentsOf(existing);
+    if (existing.id === 'tool-calling') {
+      if (ids === 'lab12,weather-api,json-schema,message-contract,result-format,tool-error') return true;
+      if (ids === tasks.filter(task => task.id !== 'local-profile').map(task => task.id).join(',')) return true;
+    }
+    return ['chat-completions','tool-agents','tool-calling'].includes(existing.id) &&
+      ids === tasks.map(task => task.id).join(',');
+  }
   async function importFile(file) {
     if (!file) return;
     try {
@@ -471,8 +482,7 @@
       const existing = labs.get(lab.id);
       // Both older full reports and compact reports restore against the installed lesson.
       const compatibleReport = restored && builtInLabs.has(existing) && existing.version === lab.version && (
-        (existing.id === 'tool-calling' && experimentsOf(lab).map(task => task.id).join(',') === 'lab12,weather-api,json-schema,message-contract,result-format,tool-error') ||
-        (existing.id === 'chat-completions' && JSON.stringify(experimentsOf(existing).map(task=>task.id)) === JSON.stringify(experimentsOf(lab).map(task=>task.id))) ||
+        matchesReportTasks(existing, lab) ||
         JSON.stringify(reportLab(existing)) === JSON.stringify(lab) ||
         JSON.stringify(existing, (key, item) => ['reportItems', 'reportInput'].includes(key) ? undefined : item) === JSON.stringify(lab)
       );

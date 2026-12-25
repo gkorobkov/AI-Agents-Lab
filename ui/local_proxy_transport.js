@@ -106,5 +106,5 @@
     return { status:'connected', url, version:typeof value.version === 'string' ? value.version : '' };
   }
 
-  globalThis.LocalProxyTransport = { fetch:proxyFetch, ready, getUrl, setUrl, storageKey, metadata, check, tr };
+  globalThis.LocalProxyTransport = { fetch:proxyFetch, ready, getUrl, setUrl, storageKey, metadata, check, isLocal, tr };
 })();

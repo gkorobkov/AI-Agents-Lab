@@ -373,6 +373,9 @@
         $('test-status').textContent = tr('Браузер не смог получить ответ сервиса.', 'The browser could not receive the service response.');
         const target = new URL(fetchRequest.url), crossOrigin = target.origin !== location.origin;
         const lines = [tr('Страница открыта на ', 'Page origin is ') + location.origin + tr('. Запрос направлен на ', '. Request destination is ') + target.origin + '.'];
+        if (LocalProxyTransport.isLocal(target)) {
+          lines.push(tr('Проверьте, запущен ли сервис на этом компьютере. Откройте его адрес в отдельной вкладке. Если сервис доступен, проверьте разрешение на доступ к локальной сети для доверенного сайта в настройках браузера.', 'Check that the service is running on this computer. Open its address in a separate tab. If it responds, check the trusted site’s local network permission in your browser.'));
+        }
         if (crossOrigin) {
           lines.push(tr('Возможная причина — CORS. Сервер или прокси должен разрешать origin этой страницы заголовком Access-Control-Allow-Origin. Ответ OPTIONS с кодом 204 сам по себе этого не гарантирует — проверьте CORS-заголовки OPTIONS и основного ответа.', 'CORS is a possible cause. The server or proxy must allow this page origin through Access-Control-Allow-Origin. An OPTIONS 204 response alone does not confirm access — check the CORS headers of both OPTIONS and the actual response.'));
           if (Object.keys(fetchRequest.headers || {}).some(name => name.toLowerCase() === 'authorization')) lines.push(tr('Запрос содержит Authorization. Для предварительного запроса сервер должен разрешать этот заголовок через Access-Control-Allow-Headers.', 'The request includes Authorization. The server must allow this header in the preflight response through Access-Control-Allow-Headers.'));

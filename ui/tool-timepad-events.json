@@ -3,7 +3,6 @@
   "id": "timepad_events",
   "title": "Timepad · События",
   "docsUrl": "https://dev.timepad.ru/api/get-v1-events/",
-  "apiKeyUrl": "https://dev.timepad.ru/api/oauth/",
   "providerUrl": "https://timepad.ru/",
   "tool": {
     "name": "search_timepad_events",
@@ -46,10 +45,10 @@
       ],
       "body": "",
       "auth": {
-        "placement": "header",
-        "name": "Authorization",
-        "prefix": "Bearer ",
-        "secretId": "timepad_events_api_key"
+        "placement": "none",
+        "name": "",
+        "prefix": "",
+        "secretId": ""
       }
     }
   },
