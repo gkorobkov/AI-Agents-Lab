@@ -174,3 +174,8 @@ Recent commits use short imperative summaries such as `add favicon`, `update sys
 - Labs connect the two through practical exercises. Give short UI directions and link to the relevant Docs section for theory. Link to Help for detailed control instructions. Keep independent exercises focused on the task.
 - At the first mention of a UI element, including in preparation, show the actual icon or control label and briefly explain where it is, why it is needed and what to do. Reuse shared components. Provide a working link that reveals and highlights the visible control where applicable. Verify the first occurrence in reading order.
 - Lab step numbers belong to their headings and inherit the same typeface, size, weight and color in every theme.
+
+## Window terminology and guided instructions
+
+- Use «окно» for a top-level workspace view (Chat, Settings, Help, Docs, Labs, Tools, RAG, MCP); use «панель» only for a nested section inside a window. Apply this distinction in UI text, Help, Labs and replies.
+- At every transition explicitly name the destination window and the relevant panel or field. Never leave instructions such as «Отправьте промпт» without identifying the Chat window. Show button references using the existing shared guide-symbol rendering, including the tool continuation button; do not introduce a separate visual style.
