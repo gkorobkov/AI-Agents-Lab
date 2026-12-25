@@ -147,6 +147,14 @@ Match the existing inline HTML/CSS/JavaScript style in `ui/index.html`: two-spac
 
 ## Commit & Pull Request Guidelines
 
+### Application version
+
+- For every substantial commit, automatically increase the last numeric segment of `APP_VERSION` by one without asking for separate version approval. This includes new features, behavior changes, significant fixes and substantial updates to Labs, Docs or Help.
+- For a purely minor change, such as a typo, formatting or a small wording adjustment, ask whether to bump the version before committing. Keep the current version unless the user approves the bump. If commit approval is also needed, combine both questions.
+- Include the version change and matching local CSS and JS cache versions in the same commit. Use `ui-build.cmd` or its equivalent and verify the diff. Use `--no-increment` for repeated builds of the same change to avoid a second bump.
+
+### Commit approval
+
 Create a Git commit only after the user explicitly approves committing the current changes. Leave changes uncommitted when approval has not been given. A request to implement, fix, or test changes does not authorize a commit.
 
 Recent commits use short imperative summaries such as `add favicon`, `update system prompt`, and focused `Update`/`Refactor` descriptions. Keep each change scoped and describe visible behavior in the commit summary. Do not include generated `.build/` output unless the release workflow requires it.
