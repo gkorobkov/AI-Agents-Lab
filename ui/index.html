@@ -440,7 +440,7 @@ const CFG_OPENAI_DEFAULT_AGENT = {
   #openai-settings .openai-prompt-size { margin-left: auto; padding: 2px 6px; font-size: var(--settings-font-control); }
   #openai-system-prompt { height: 124px; }
   #openai-system-prompt.prompt-expanded { height: min(60dvh, 420px); }
-  #openai-generation > summary { cursor:pointer; padding:8px 0; font-size:12px; font-weight:600; }
+  #openai-generation > h3 { margin:0; padding:8px 0; font-size:12px; font-weight:600; }
   #openai-generation textarea { height:auto; resize:vertical; font-family:monospace; white-space:pre; }
   #openai-generation .schema-field { grid-column:1/-1; }
   #openai-generation .schema-field .parameter-heading { min-height:20px; }
@@ -2284,8 +2284,8 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
       <label class="api-field"><span>Top logprobs</span><input class="api-input" id="openai-top-logprobs" type="number" min="0" max="20" step="1" placeholder="0–20" disabled></label>
     </div>
   </div>
-  <details class="openai-number-group" id="openai-generation">
-    <summary data-i18n="generationOptions">Additional generation parameters</summary>
+  <section class="openai-number-group" id="openai-generation" aria-labelledby="generation-options-title">
+    <h3 id="generation-options-title" data-i18n="generationOptions">Additional generation parameters</h3>
     <div class="lab-parameters">
       <label class="api-field stop-field"><span>Stop sequences</span><textarea class="api-input" id="openai-stop" rows="2" placeholder="|END|" spellcheck="false"></textarea></label>
       <label class="api-field"><span>Frequency penalty</span><input class="api-input" id="openai-frequency-penalty" type="number" min="-2" max="2" step="any" placeholder="−2 … 2"></label>
@@ -2295,7 +2295,7 @@ details > summary::-webkit-details-marker { color:var(--accent2); }
       <label class="api-field" hidden><span>Include usage</span><select class="api-input" id="openai-include-usage"><option value="" data-i18n="omitParameter">Omit</option><option>true</option><option>false</option></select></label>
       <label class="api-field schema-field" hidden><span>JSON Schema</span><textarea class="api-input" id="openai-json-schema" rows="7" spellcheck="false" placeholder='{"type":"object","properties":{},"required":[],"additionalProperties":false}'></textarea></label>
     </div>
-  </details>
+  </section>
   <section class="client-behavior" aria-labelledby="client-history-label">
       <div class="client-behavior-head"><div class="client-behavior-title"><div><label class="client-behavior-label" id="client-history-label" for="openai-context" data-i18n="openaiContext">Send previous messages to the OpenAI API</label></div></div><label class="switch"><input type="checkbox" id="openai-context" aria-labelledby="client-history-label" checked><span class="slider"></span></label></div>
       <details><summary data-i18n="clientHistoryHow">How it is built</summary><p class="client-behavior-core" data-i18n="clientHistoryCore">Previous messages come from OpenAI turns currently visible in this page’s chat. This browser UI adds them to messages[]; this is not a separate OpenAI API parameter.</p><p data-i18n="clientHistoryDetails">Messages and Debug are saved in this tab’s sessionStorage and restored after reload. Only OpenAI messages from the current profile/conversation are included in API context; Webhook and Stub are excluded. They become user/assistant role-content entries. Clear chat removes the saved transcript; New session starts a new API context. With the toggle off, only the optional system prompt and current user message are sent.</p><code class="history-mapping" data-i18n="clientHistoryMap">Chat UI → messages[] → system (optional), previous OpenAI turns, current user</code></details>
@@ -4451,7 +4451,6 @@ function validateOpenAIDraft() {
   if (document.getElementById('openai-temperature').validity.badInput || !Number.isFinite(Number(temperature)) || Number(temperature) < 0 || Number(temperature) > 2) showFieldError('openai-temperature', t('openaiInvalidTemperature'));
   if (document.getElementById('openai-top-p').validity.badInput || !Number.isFinite(Number(topP)) || Number(topP) < 0 || Number(topP) > 1) showFieldError('openai-top-p', t('openaiInvalidTopP'));
   const generationError = (id, ru, en) => {
-    document.getElementById('openai-generation').open = true;
     showFieldError(id, lang === 'ru' ? ru : en);
   };
   OpenAIGeneration.parameters(config, generationError);
