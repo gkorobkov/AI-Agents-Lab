@@ -56,6 +56,8 @@
       const restore=document.createElement('button'); restore.type='button'; restore.className='library-detach-action';
       restore.textContent=text('Удалить копию и восстановить «'+sourceTitle+'» из библиотеки','Delete copy and restore “'+sourceTitle+'” from library');
       restore.title=restore.textContent;
+      restore.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 1 3 6.7M3 4v8h8"/></svg>';
+      restore.append(document.createTextNode(restore.title));
       restore.disabled=!source;
       restore.onclick=async()=>{
         if(!await AppDialog.remove(text('Удалить локальные изменения и восстановить инструмент из библиотеки?','Discard local changes and restore the library tool?')) || !row.isConnected) return;
