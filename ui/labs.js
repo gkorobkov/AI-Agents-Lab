@@ -83,6 +83,7 @@
       } else if (block.type === 'code') {
         if (!string(block.text) || (block.label !== undefined && !string(block.label, 200))) fail('Неверный блок кода.');
       } else if (block.type === 'list') {
+        if (block.reportItems !== undefined && (!Array.isArray(block.reportItems) || !block.reportItems.length || block.reportItems.length > 100 || !block.reportItems.every(item => string(item) && item.trim()))) fail('Неверные шаги для отчёта.');
         if (!Array.isArray(block.items) || block.items.length > 100 || !block.items.every(item => string(item)) || (block.ordered !== undefined && typeof block.ordered !== 'boolean')) fail('Неверный список шагов.');
       } else if (block.type === 'details') {
         if (!string(block.title, 300)) fail('Нет заголовка пояснения.');
@@ -392,10 +393,38 @@
       if (window !== parent) parent.appWorkspace?.setLabLocation(id);
     }
   }
+  // The interactive lesson and its printable assignment share inputs and questions.
+  function assignmentBlocks(blocks) {
+    const required = blocks.flatMap(block => {
+      if (block.type === 'list') return [{type:'list', ordered:true, items:block.reportItems ?? block.items}];
+      if (block.type === 'code' || (block.type === 'paragraph' && block.tone === 'question')) return [block];
+      if (block.type === 'details' && block.reportInput === true) return block.blocks.filter(item => item.type === 'code');
+      return [];
+    });
+    // Imported lessons may describe the task entirely in prose.
+    if (!blocks.some(block => block.type === 'list')) return blocks.filter(block => block.type !== 'link' && block.type !== 'details' && block.tone !== 'muted');
+    return required;
+  }
+  function reportLab(lab) {
+    const items = experimentsOf(lab).map(task => ({id:task.id, title:task.title, blocks:assignmentBlocks(task.blocks)}));
+    const {schemaVersion, id, version, title} = lab;
+    const experiments = Array.isArray(lab.experiments) ? items : {title:lab.experiments.title, items};
+    return {schemaVersion, id, version, title, experiments};
+  }
+  function assignmentText(blocks) {
+    let step = 0;
+    return blocks.map(block => {
+      if (block.type === 'list') return block.items.map(item => (++step) + '. ' + item).join('\n');
+      if (block.type === 'code') return [block.label, block.text].filter(Boolean).join('\n');
+      return block.content ? block.content.filter(part => typeof part === 'string').join('').trim() : block.text;
+    }).filter(Boolean).join('\n\n');
+  }
+  const builtInLabs = new Set();
   function exportReport(format) {
     const count = progress(selected, report);
-    const snapshot = { ...report, exportedAt: new Date().toISOString(), progress: count, lab: selected };
-    const describe = blocks => blocks.flatMap(block => block.type === 'details' ? [block.title, ...describe(block.blocks)] : block.type === 'list' ? block.items : [block.content ? block.content.map(part => typeof part === 'string' ? part : part.text).join('') : block.text]);
+    const assignment = reportLab(selected);
+    // Keep uploaded lessons intact so their JSON files can restore a standalone course.
+    const snapshot = { ...report, exportedAt: new Date().toISOString(), progress: count, lab: builtInLabs.has(selected) ? assignment : selected };
     let content;
     if (format === 'json') content = JSON.stringify(snapshot, null, 2);
     else if (format === 'html') {
@@ -404,12 +433,13 @@
       doc.documentElement.lang = 'ru';
       const charset = doc.createElement('meta'); charset.setAttribute('charset', 'utf-8'); doc.head.prepend(charset);
       const viewport = doc.createElement('meta'); viewport.name = 'viewport'; viewport.content = 'width=device-width, initial-scale=1'; doc.head.append(viewport);
-      doc.head.append(node('style', 'body{max-width:900px;margin:24px auto;padding:0 16px;font:14px/1.5 system-ui;color:#192036}h1{font-size:24px}h2{font-size:18px}h3{font-size:14px;margin-bottom:6px}section{border-top:1px solid #ccd3df;margin-top:18px}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f9;padding:10px;font:13px/1.5 monospace}@media print{body{margin:0;max-width:none}pre{background:none}}'));
+      doc.head.append(node('style', 'body{max-width:900px;margin:24px auto;padding:0 16px;font:14px/1.5 system-ui;color:#192036}h1{font-size:24px}h2{font-size:18px}h3{font-size:14px;margin-bottom:6px}section{border-top:1px solid #ccd3df;margin-top:18px}.condition{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65}pre{white-space:pre-wrap;overflow-wrap:anywhere;background:#f4f6f9;padding:10px;font:13px/1.5 monospace}@media print{body{margin:0;max-width:none}pre{background:none}}'));
       doc.body.append(node('h1', selected.title), node('p', `Версия: ${selected.version} · ID: ${selected.id}`), node('p', `Автор: ${report.author || 'Не указан'} · Группа / курс: ${report.group || 'Не указаны'}`), node('p', `Выгружено: ${snapshot.exportedAt} · Выполнено: ${count.completed}/${count.total}`));
-      experimentsOf(selected).forEach((experiment, index) => {
+      experimentsOf(assignment).forEach((experiment, index) => {
         const answer = report.answers[experiment.id], section = node('section');
         section.append(node('h2', `${index + 1}. ${experiment.title}`), node('p', statuses[answerStatus(answer)]));
-        for (const [heading, value] of [['Условие', describe(experiment.blocks).join('\n\n')], [labText('results'), answer.results], [labText('conclusion'), answer.conclusion]]) section.append(node('h3', heading), node('pre', value || 'Не заполнено'));
+        section.append(node('h3', 'Условие'), node('div', assignmentText(experiment.blocks), 'condition'));
+        for (const [heading, value] of [[labText('results'), answer.results], [labText('conclusion'), answer.conclusion]]) section.append(node('h3', heading), node('pre', value || 'Не заполнено'));
         doc.body.append(section);
       });
       doc.body.append(node('h2', 'Общий вывод'), node('pre', report.conclusion || 'Не заполнено'));
@@ -419,9 +449,9 @@
       // Keep arbitrary Markdown/HTML in submitted text literal in the report.
       const literal = value => { const runs = value.match(/`+/g) || []; const fence = '`'.repeat(Math.max(3, ...runs.map(run => run.length + 1))); return `${fence}\n${value || 'Не заполнено'}\n${fence}`; };
       const lines = ['# Отчёт по лабораторной', literal(selected.title), `Версия: ${selected.version} · ID: ${selected.id}`, '## Автор', literal(report.author), '## Группа / курс', literal(report.group), `Выгружено: ${snapshot.exportedAt}`, `Выполнено: ${count.completed}/${count.total}.`];
-      experimentsOf(selected).forEach((experiment, index) => {
+      experimentsOf(assignment).forEach((experiment, index) => {
         const answer = report.answers[experiment.id];
-        lines.push(`## Задание ${index + 1}`, literal(experiment.title), `Статус: ${statuses[answerStatus(answer)]}`, '### Условие', literal(describe(experiment.blocks).join('\n\n')), '### Результат / JSON или текст', literal(answer.results), '### Ответ и выводы', literal(answer.conclusion));
+        lines.push(`## Задание ${index + 1}`, literal(experiment.title), `Статус: ${statuses[answerStatus(answer)]}`, '### Условие', literal(assignmentText(experiment.blocks)), '### Результат / JSON или текст', literal(answer.results), '### Ответ и выводы', literal(answer.conclusion));
       });
       lines.push('## Общий вывод', literal(report.conclusion)); content = lines.join('\n\n') + '\n';
     }
@@ -439,9 +469,12 @@
       const lab = validateLab(importedReport ? value.lab : value);
       const restored = importedReport ? validateReport(value, lab) : null;
       const existing = labs.get(lab.id);
-      // Copy edits in Lab 1 do not invalidate answers keyed by the same task IDs.
-      const compatibleReport = restored && existing?.id === 'chat-completions' && existing.version === lab.version &&
-        JSON.stringify(experimentsOf(existing).map(task=>task.id)) === JSON.stringify(experimentsOf(lab).map(task=>task.id));
+      // Both older full reports and compact reports restore against the installed lesson.
+      const compatibleReport = restored && builtInLabs.has(existing) && existing.version === lab.version && (
+        (existing.id === 'chat-completions' && JSON.stringify(experimentsOf(existing).map(task=>task.id)) === JSON.stringify(experimentsOf(lab).map(task=>task.id))) ||
+        JSON.stringify(reportLab(existing)) === JSON.stringify(lab) ||
+        JSON.stringify(existing, (key, item) => ['reportItems', 'reportInput'].includes(key) ? undefined : item) === JSON.stringify(lab)
+      );
       if (existing && !compatibleReport && JSON.stringify(existing) !== JSON.stringify(lab)) fail('Лаба с таким id уже подключена с другим содержимым. Используйте новый id для отдельной работы.');
       if (restored && !confirm('Заменить ответы этой лабораторной данными из отчёта? Текущие ответы можно предварительно экспортировать.')) return;
       if (!existing) {
@@ -459,7 +492,7 @@
     const errors = [];
     const catalog = await MaterialCatalog.load(CFG_LAB_MANIFEST, 'labs', validateLab);
     errors.push(...catalog.errors);
-    catalog.records.forEach(lab => labs.set(lab.id, lab));
+    catalog.records.forEach(lab => { labs.set(lab.id, lab); builtInLabs.add(lab); });
     try {
       const saved = JSON.parse(localStorage.getItem(CFG_LAB_CATALOG_KEY) || '[]');
       if (!Array.isArray(saved) || saved.length > 100) fail('Неверный локальный каталог.');
