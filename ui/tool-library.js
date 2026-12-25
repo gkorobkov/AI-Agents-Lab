@@ -70,6 +70,29 @@
     const record = get(id); if (!record) throw new Error('Tool not found.');
     return { ...clone(record.tool), libraryId:record.id, libraryTitle:record.title };
   }
+  // Resolve library references against the current catalog; snapshots are only a fallback.
+  function resolveBinding(tool) {
+    if (!tool.libraryId || !get(tool.libraryId)) return tool;
+    const fresh = snapshot(tool.libraryId), old = tool.libraryBase || tool;
+    const overrides = new Set(tool.libraryOverrides || []), next = clone(fresh);
+    const retained = [];
+    const preserve = (key, oldIndex, newIndex, source, target) => {
+      if (!overrides.has(key + ':' + oldIndex)) return;
+      if (source && target && Object.hasOwn(source,key)) { target[key] = clone(source[key]); retained.push(key + ':' + newIndex); }
+    };
+    ['name','description','parameters','strict'].forEach((key,i)=>preserve(key,i,i,tool,next));
+    // Keep an automatically disambiguated function name as a local override.
+    if (!overrides.has('name:0') && tool.name !== old.name) { next.name=tool.name; retained.push('name:0'); }
+    ['url','method'].forEach((key,i)=>preserve(key,4+i,4+i,tool.http,next.http));
+    const previous = old.http?.mappings || [], current = next.http?.mappings || [];
+    previous.forEach((mapping,i)=>{
+      const j=current.findIndex(item=>item.key===mapping.key);
+      if(j<0)return;
+      ['key','value'].forEach((key,k)=>preserve(key,6+2*i+k,6+2*j+k,tool.http?.mappings?.[i],current[j]));
+    });
+    preserve('body',6+2*previous.length,6+2*current.length,tool.http,next.http);
+    return {...next,libraryBase:fresh,libraryOverrides:[...new Set(retained)]};
+  }
   function argumentAt(args, path) {
     let value = args;
     for (const part of path.trim().split('.')) {
@@ -176,5 +199,5 @@
     presets = result.records.map(record => ({...record, builtin:true})); errors.push(...result.errors);
     window.dispatchEvent(new Event('tool-library:change'));
   });
-  window.ToolLibrary = {ready,errors,validateRecord,importRecord,list,get,newId,validate,save,remove,snapshot,setPresetUrlSelection,setPresetProxy,resolveHttpUrl,buildRequest,authorizeRequest,setSecret,getSecret,clearSecret,redact};
+  window.ToolLibrary = {ready,errors,validateRecord,importRecord,list,get,newId,validate,save,remove,snapshot,resolveBinding,setPresetUrlSelection,setPresetProxy,resolveHttpUrl,buildRequest,authorizeRequest,setSecret,getSecret,clearSecret,redact};
 })();

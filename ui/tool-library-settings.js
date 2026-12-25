@@ -18,7 +18,7 @@
       let suffix=2;
       while (tools.some(item => item.name === tool.name)) tool.name=originalName.slice(0,58)+'_'+suffix++;
       tool.libraryBase=clone(tool);
-      tool.libraryOverrides=[];
+      tool.libraryOverrides=tool.name !== originalName ? ['name:0'] : [];
       tools.push(tool); document.getElementById('openai-tools-enabled').checked=true;
       renderOpenAITools(tools); onOpenAIToolDraftChange(); commitOpenAISettings();
       document.getElementById('openai-tool-builder').open=true;
@@ -89,7 +89,7 @@
     body.before(editor); editor.append(summary,body);
     const intro=document.createElement('div'); intro.className='library-tool-intro';
     const title=document.createElement('strong'); title.textContent=tool.libraryTitle || tool.libraryId;
-    const info=document.createElement('p'); info.textContent=text('Отдельная копия заготовки. По умолчанию используются готовые значения. Для изменения поля включите «Переопределить».','Independent preset copy. Ready-made values are used by default. Enable Override for the fields you want to edit.');
+    const info=document.createElement('p'); info.textContent=text('Связь с инструментом из библиотеки. Изменения в библиотеке применяются автоматически. Для локального изменения поля включите «Переопределить».','Linked library tool. Library changes are applied automatically. Enable Override to change a field locally.');
     const description=document.createElement('div');
     description.className='library-description';
     const source=body.querySelector('[data-tool-field="description"]');
@@ -116,12 +116,13 @@
     source.addEventListener('input',updateDescription);
     updateDescription();
     const endpoint=document.createElement('code'); endpoint.textContent=(tool.http?.method || 'GET')+' '+ToolLibrary.resolveHttpUrl(tool.http);
-    const detach=document.createElement('button'); detach.type='button'; detach.className='library-detach-action'; detach.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0"/></svg>'; detach.append(document.createTextNode(text('Сделать полностью редактируемой','Make fully editable')));
+    const detach=document.createElement('button'); detach.type='button'; detach.className='library-detach-action'; detach.innerHTML='<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0"/></svg>'; detach.append(document.createTextNode(text('Сделать редактируемую копию','Make editable copy')));
     detach.onclick=()=>{
       const tools=readOpenAIForm().tools, index=[...document.querySelectorAll('.tool-definition')].indexOf(row);
       for(const key of ['libraryId','libraryTitle','libraryBase','libraryOverrides']) delete tools[index][key];
       renderOpenAITools(tools); onOpenAIToolDraftChange(); commitOpenAISettings();
     };
+    if (!ToolLibrary.get(tool.libraryId)) { const warning=document.createElement('p'); warning.textContent=text('Инструмент отсутствует в библиотеке. Используются последние сохранённые значения.','Library tool missing. Last saved values are used.'); intro.append(warning); }
     intro.append(title,description,endpoint); editor.before(intro); editor.after(detach);
     summary.after(info);
     if(tool.http?.auth && tool.http.auth.placement!=='none') {
@@ -142,7 +143,13 @@
   };
   refreshPicker();
   document.querySelectorAll('.tool-definition').forEach((row,index)=>decorateLibraryTool(row,readOpenAIForm().tools[index]));
-  window.addEventListener('storage',event=>{if(event.key==='ai_tool_library_v1')refreshPicker();});
-  window.addEventListener('tool-library:change',refreshPicker);
+  function refreshBindings() {
+    refreshPicker();
+    const tools=readOpenAIForm().tools;
+    const resolved=tools.map(ToolLibrary.resolveBinding);
+    if (tools.some(tool=>tool.libraryId)) { renderOpenAITools(resolved); onOpenAIToolDraftChange(); }
+  }
+  window.addEventListener('storage',event=>{if(event.key==='ai_tool_library_v1')refreshBindings();});
+  window.addEventListener('tool-library:change',refreshBindings);
   new MutationObserver(refreshPicker).observe(document.documentElement,{attributes:true,attributeFilter:['lang']});
 })();
