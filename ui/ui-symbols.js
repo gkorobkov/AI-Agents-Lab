@@ -19,7 +19,11 @@ const SVG_EDIT   = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 // Render references in prose from a fixed vocabulary. Imported text stays text.
 function illustrateControls(host) {
   const gear = window.parent === window ? document.querySelector('[data-help-highlight="settings"] svg') : window.parent.document.getElementById('mode-settings-btn')?.querySelector('svg');
+  const toolIcon = selector => window.parent.document.querySelector('#tool-chain-controls ' + selector)?.outerHTML;
   const icons = new Map([
+    ['Рука',toolIcon('.chain-hand-icon')],['Молния',toolIcon('.chain-auto-icon')],
+    ['Режим вызова Tools',''],['Выбор tool',''],['Параллельные tool calls',''],['Варианты · n',''],
+    ['+ Добавить функцию',''],['Ввести результат вручную',''],['Добавить результат',''],
     ['Редактировать',SVG_EDIT],['Дебаг',SVG_DEBUG_BUG_LG],['Настройки',gear?.outerHTML],
     ['Debug','&lt;/&gt;'],['Default | Custom',''],['OpenAI: AI Agent',''],['Подключиться',''],
     ['Экспорт JSON',''],['Импорт JSON',''],['view logs',''],['Копировать',''],['Предпросмотр запроса','▸'],['Тело JSON',''],

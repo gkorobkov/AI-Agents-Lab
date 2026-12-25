@@ -848,6 +848,7 @@ const CFG_OPENAI_DEFAULT_AGENT = {
   .tool-http > button { justify-self: start; }
   .tool-http-mapping { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
   .tool-http-mapping > button { margin-bottom: 10px; }
+  body[data-tool-chain-active="true"] .tool-manual-result, .tool-call-card:has(textarea:disabled) .tool-manual-result { display:none; }
   .tool-http-runner { grid-column: 1 / -1; min-width: 0; }
 
   .tool-http-status { margin-top: 5px; color: var(--text-muted); font: 10px/1.5 var(--font-mono); }
@@ -4298,7 +4299,9 @@ function attachToolHttpRunner(row, input, call, turn) {
     if (pendingOpenAIToolTurn !== turn || isThinking) return;
     const controller = new AbortController(); turn.controllers.add(controller);
     run.disabled = true; input.disabled = true; input.value = '';
-    turn.results.delete(call.id); syncToolReturnButtons(turn);
+    discardToolResult(turn, call.id, toolHttpText('Запрошен новый результат.', 'New result requested.'));
+    input.manualResult = false;
+    syncToolReturnButtons(turn);
     updateOpenAIRequestPreview();
     status.textContent = toolHttpText('Выполняется…', 'Running…');
     const timer = tool.adapter === 'gdelt' ? null : setTimeout(() => controller.abort(), 30000);
@@ -6455,6 +6458,14 @@ document.getElementById('tool-chain-next').onclick = () => { toolChain.next = tr
 setInterval(() => { advanceToolChain(); renderToolChainControls(); }, 200);
 renderToolChainControls();
 
+function discardToolResult(turn, id, message) {
+  const previous = turn.results.get(id);
+  if (!previous) return;
+  previous.note.textContent = message;
+  previous.send.disabled = true;
+  turn.returnButtons.delete(previous.send);
+  turn.results.delete(id);
+}
 function syncToolReturnButtons(turn) {
   const ready = pendingOpenAIToolTurn === turn && !isThinking && !turn.controllers.size && turn.toolCalls.every(call => turn.results.has(call.id));
   turn.returnButtons.forEach(button => {
@@ -6492,24 +6503,26 @@ function showOpenAIToolResults(toolCalls, payload, assistantMessage, chatRow, co
       resultRow.classList.add('tool-output-message');
       resultRow.dataset.openaiMessages = '[]';
       const bubble = resultRow.querySelector('.bubble'), copy = bubble.querySelector('.bubble-copy-btn');
-      const heading = document.createElement('strong'); heading.textContent = (input.httpPreview ? toolHttpText('Результат HTTP вызова инструмента · ', 'HTTP tool call result · ') : toolHttpText('Результат инструмента · ', 'Tool result · ')) + (call.function?.name || 'function');
-      if (input.httpPreview) {
+      discardToolResult(turn, call.id, toolHttpText('Результат заменён.', 'Result replaced.'));
+      const httpPreview = input.manualResult ? '' : input.httpPreview;
+      const heading = document.createElement('strong'); heading.textContent = (httpPreview ? toolHttpText('Результат HTTP вызова инструмента · ', 'HTTP tool call result · ') : toolHttpText('Результат инструмента · ', 'Tool result · ')) + (call.function?.name || 'function');
+      if (httpPreview) {
         const avatar = resultRow.querySelector('.avatar');
         avatar.innerHTML = '<svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="3" y="5" width="26" height="22" rx="4"/><path d="M3 11h26M19 8h2m2 0h2M7 17h16m-4-4 4 4-4 4M25 23H9m4-4-4 4 4 4"/></svg>';
         avatar.classList.add('http-avatar');
         avatar.setAttribute('aria-label', 'HTTP');
       }
-      const requestInfo = document.createElement('div'); requestInfo.className = 'tool-result-request'; renderChatData(requestInfo,input.httpPreview || ''); requestInfo.hidden = !input.httpPreview;
+      const requestInfo = document.createElement('div'); requestInfo.className = 'tool-result-request'; renderChatData(requestInfo,httpPreview || ''); requestInfo.hidden = !httpPreview;
       const details = document.createElement('details'); details.open = true;
-      const summary = document.createElement('summary'); summary.textContent = toolHttpText('Ответ сервера', 'Server response');
+      const summary = document.createElement('summary'); summary.textContent = input.manualResult ? toolHttpText('Ручной ввод','Manual input') : toolHttpText('Ответ сервера', 'Server response');
       const code = document.createElement('div');
       renderChatData(code,input.value);
       details.append(summary,code);
-      const note = document.createElement('div'); note.className = 'tool-http-status'; note.textContent = toolHttpText('Результат получен от инструмента. Обратно LLM модели пока не отправлен.', 'Received from the tool. Not sent back to the model.');
+      const note = document.createElement('div'); note.className = 'tool-http-status'; note.textContent = input.manualResult ? toolHttpText('Результат введён вручную. Модель ещё не получила его.', 'Entered manually. Not sent to the model yet.') : toolHttpText('Результат получен от инструмента. Обратно LLM модели пока не отправлен.', 'Received from the tool. Not sent back to the model.');
       const send = document.createElement('button'); send.type = 'button'; send.className = 'cfg-btn tool-action-button tool-return-button';
       send.textContent = toolHttpText('Вызвать LLM модель с результатом функции', 'Call model with function result');
       send.onclick = () => { if (pendingOpenAIToolTurn === turn) continueOpenAIWithToolResults(); };
-      turn.results.set(call.id, { row:resultRow, note, content:input.value }); turn.returnButtons.add(send);
+      turn.results.set(call.id, { row:resultRow, note, send, content:input.value }); turn.returnButtons.add(send);
       const actions = document.createElement('div'); actions.className = 'tool-result-actions'; actions.append(send);
       const modelRequest = document.createElement('details'); modelRequest.className = 'tool-model-request';
       const requestLabel = document.createElement('summary'); requestLabel.textContent = toolHttpText('Показать запрос к LLM модели', 'Show request to the LLM model');
@@ -6519,11 +6532,29 @@ function showOpenAIToolResults(toolCalls, payload, assistantMessage, chatRow, co
       messagesEl.scrollTop = messagesEl.scrollHeight;
     });
     row.append(args,input);
+    const definition = turn.config.tools.find(tool => tool.name === call.function?.name);
+    if (valid && definition && !definition.mcp) {
+      const manual = document.createElement('button');
+      manual.type = 'button';
+      manual.className = 'cfg-btn tool-action-button tool-manual-result';
+      manual.textContent = toolHttpText('Ввести результат вручную', 'Enter result manually');
+      manual.onclick = async () => {
+        if (pendingOpenAIToolTurn !== turn || isThinking || input.disabled || toolChain.active) return;
+        const value = await AppDialog.ask(toolHttpText('Результат · JSON или текст без ключей', 'Result · JSON or text without credentials'), {
+          initial:'', multiline:true, title:definition.name, action:toolHttpText('Добавить результат','Add result')
+        });
+        if (!value || pendingOpenAIToolTurn !== turn || isThinking || input.disabled || toolChain.active) return;
+        input.value = ToolLibrary.redact(value);
+        input.manualResult = true;
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+      };
+      row.append(manual);
+    }
     if (valid) {
       attachToolHttpRunner(row,input,call,turn);
       if (!row.querySelector('.tool-http-runner')) {
         const note = document.createElement('div'); note.className = 'tool-http-status';
-        note.textContent = toolHttpText('Для этого инструмента не настроен HTTP URL. Подключите инструмент из библиотеки или задайте URL и параметры в настройках.', 'No HTTP URL is configured. Connect a library tool or configure its URL and parameters.');
+        note.textContent = toolHttpText('HTTP URL не задан. Введите результат вручную или настройте HTTP для следующего запроса.', 'No HTTP URL is configured. Enter a manual result or configure HTTP for the next request.');
         row.append(note);
       }
     }

@@ -7,7 +7,7 @@
     return node;
   };
   // Only form submission accepts the action. Escape and cancellation never do.
-  function ask(message, {title, action, phrase, initial, icon, danger = false, language = () => document.documentElement.lang} = {}) {
+  function ask(message, {title, action, phrase, initial, multiline = false, icon, danger = false, language = () => document.documentElement.lang} = {}) {
     const tr = (ru,en) => language() === 'en' ? en : ru;
     const editing = initial !== undefined;
     const dialog = el('dialog',null,'inventory-confirm-dialog');
@@ -34,7 +34,7 @@
       if (phrase) instructions.append(tr(' Для подтверждения введите ',' To confirm, type '),el('code',phrase),'.');
       const label = el('label',phrase ? tr('Фраза подтверждения','Confirmation phrase') : message);
       if (editing) instructions.hidden = true;
-      input = el('input',null,'api-input');
+      input = multiline ? el('textarea',null,'api-textarea ym-hide-content') : el('input',null,'api-input');
       input.value = initial ?? '';
       input.autofocus = true;
       input.autocomplete = 'off';

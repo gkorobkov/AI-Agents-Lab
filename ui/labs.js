@@ -226,7 +226,7 @@
             paragraph.append(renderLabLink(part));
           }
         });
-        if (selected.id === 'chat-completions') illustrateControls(paragraph);
+        if (['chat-completions','tool-calling'].includes(selected.id)) illustrateControls(paragraph);
         container.append(paragraph);
       }
       if (block.type === 'link') {
@@ -236,7 +236,7 @@
       if (block.type === 'list') {
         const list = node(block.ordered ? 'ol' : 'ul'); block.items.forEach(item => {
           const line = node('li', item);
-          if (selected.id === 'chat-completions') illustrateControls(line);
+          if (['chat-completions','tool-calling'].includes(selected.id)) illustrateControls(line);
           list.append(line);
         }); container.append(list);
       }
@@ -471,6 +471,7 @@
       const existing = labs.get(lab.id);
       // Both older full reports and compact reports restore against the installed lesson.
       const compatibleReport = restored && builtInLabs.has(existing) && existing.version === lab.version && (
+        (existing.id === 'tool-calling' && experimentsOf(lab).map(task => task.id).join(',') === 'lab12,weather-api,json-schema,message-contract,result-format,tool-error') ||
         (existing.id === 'chat-completions' && JSON.stringify(experimentsOf(existing).map(task=>task.id)) === JSON.stringify(experimentsOf(lab).map(task=>task.id))) ||
         JSON.stringify(reportLab(existing)) === JSON.stringify(lab) ||
         JSON.stringify(existing, (key, item) => ['reportItems', 'reportInput'].includes(key) ? undefined : item) === JSON.stringify(lab)

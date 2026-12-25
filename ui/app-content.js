@@ -64,7 +64,7 @@
           // Scroll the adjacent iframe directly: navigating again could collapse the split in full-screen mode.
           const frame = parent.document.querySelector('.workspace-panel[data-panel="' + link.dataset.openBeside + '"] iframe');
           if (frame) {
-            const jump = () => frame.contentDocument?.getElementById(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView({behavior:link.dataset.openBeside === 'docs' ? 'instant' : 'auto'});
+            const jump = () => frame.contentDocument?.getElementById(decodeURIComponent(url.hash.slice(1)))?.scrollIntoView({behavior:['docs','help'].includes(link.dataset.openBeside) ? 'instant' : 'auto'});
             if (frame.contentDocument?.readyState === 'complete' && frame.contentDocument.URL !== 'about:blank') jump();
             else frame.addEventListener('load', jump, { once: true });
           }

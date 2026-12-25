@@ -4,6 +4,7 @@
 .inventory-confirm-dialog h3 { font-size:14px; }
 .inventory-confirm-dialog p { font-size:13px; white-space:pre-wrap; }
 .inventory-confirm-dialog label { display:grid; gap:4px; margin:0; font-size:12px; }
+.inventory-confirm-dialog textarea { width:100%; min-height:8em; resize:vertical; }
 .inventory-confirm-dialog input { width:100%; min-width:0; height:30px; padding:4px 8px; border:1px solid var(--border); border-radius:4px; color:var(--text); background:var(--bg); }
 .inventory-confirm-actions { display:flex; justify-content:flex-end; gap:6px; margin-top:10px; }
 .inventory-confirm-actions > button { display:inline-flex; align-items:center; gap:4px; min-height:30px; padding:4px 8px; border:1px solid var(--border); border-radius:4px; color:var(--text); background:var(--surface); cursor:pointer; }
