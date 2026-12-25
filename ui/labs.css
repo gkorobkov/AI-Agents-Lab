@@ -112,3 +112,8 @@ html, .app-embedded { scrollbar-width:thin; scrollbar-color:var(--border) transp
 .answer-form .question { margin:2px 0; font-size:13px; }
 .answer-form .question-text { color:var(--muted); }
 .answer-field textarea[id^="results-"] { font-family:var(--mono); font-size:12px; }
+
+/* Destructive report action, distinct from export. */
+.report-toolbar .report-clear { color: #fff; background: #b91c1c; border: 1px solid #ef4444; font-weight: 600; }
+.report-toolbar .report-clear:hover { background: #991b1b; color: #fff; }
+.report-toolbar .report-clear:focus-visible { outline: 2px solid #ef4444; outline-offset: 3px; }

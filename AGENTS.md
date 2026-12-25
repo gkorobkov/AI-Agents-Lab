@@ -184,3 +184,5 @@ Recent commits use short imperative summaries such as `add favicon`, `update sys
 
 - Use «окно» for a top-level workspace view (Chat, Settings, Help, Docs, Labs, Tools, RAG, MCP); use «панель» only for a nested section inside a window. Apply this distinction in UI text, Help, Labs and replies.
 - At every transition explicitly name the destination window and the relevant panel or field. Never leave instructions such as «Отправьте промпт» without identifying the Chat window. Show button references using the existing shared guide-symbol rendering, including the tool continuation button; do not introduce a separate visual style.
+
+- Validate imported artifact type, schema version, identity and compatibility before changing existing data. For lab reports, select the matching lab tab or create a separate tab for an unknown or incompatible lab; confirm replacement of existing answers. Destructive clear actions must be visibly red, require confirmation and affect only the selected lab, preserving author and group.

@@ -290,7 +290,17 @@
       button.append(icon, node('span', ({ md: 'Markdown', json: 'JSON', html: 'HTML' })[format]), node('small', '.' + format));
       button.addEventListener('click', () => { exportReport(format); picker.open = false; trigger.focus(); }); panel.append(button);
     }
+    const clear = node('button', '🗑 Очистить поля', 'report-clear'); clear.type = 'button';
+    clear.addEventListener('click', clearReport); bar.append(clear);
     return bar;
+  }
+  async function clearReport() {
+    const target = selected, current = report;
+    if (!await AppDialog.ask('Все ответы, результаты и выводы текущей лабораторной будут удалены. Автор и группа сохранятся. Это действие нельзя отменить.', {title:'Очистить все поля лабораторной?', action:'Очистить всё', danger:true})) return;
+    if (selected !== target || report !== current) return;
+    report = {...emptyReport(target), author:current.author, group:current.group};
+    storageError = ''; renderLab(); saveReport();
+    $('action-status').textContent = storageError || 'Поля очищены. Автор и группа сохранены.';
   }
   document.addEventListener('pointerdown', event => { document.querySelectorAll('.report-download[open]').forEach(picker => { if (!picker.contains(event.target)) picker.open = false; }); });
   function renderLab() {
@@ -494,15 +504,22 @@
       if (!importedReport && file.size > CFG_LAB_MAX_FILE) fail('Размер лабораторной не должен превышать 2 МБ.');
       const lab = validateLab(importedReport ? value.lab : value);
       const restored = importedReport ? validateReport(value, lab) : null;
-      const existing = labs.get(lab.id);
+      let existing = labs.get(lab.id);
       // Both older full reports and compact reports restore against the installed lesson.
       const compatibleReport = restored && builtInLabs.has(existing) && existing.version === lab.version && (
         matchesReportTasks(existing, lab) ||
         JSON.stringify(reportLab(existing)) === JSON.stringify(lab) ||
         JSON.stringify(existing, (key, item) => ['reportItems', 'reportInput'].includes(key) ? undefined : item) === JSON.stringify(lab)
       );
-      if (existing && !compatibleReport && JSON.stringify(existing) !== JSON.stringify(lab)) fail('Лаба с таким id уже подключена с другим содержимым. Используйте новый id для отдельной работы.');
-      if (restored && !await AppDialog.ask('Заменить ответы этой лабораторной данными из отчёта? Текущие ответы можно предварительно экспортировать.', {title:'Импорт отчёта', action:'Заменить ответы', danger:true})) return;
+      if (restored && Object.keys(value.answers).some(id => !Object.hasOwn(restored.answers, id))) fail('Отчёт содержит неизвестные задания.');
+      if (existing && !compatibleReport && JSON.stringify(existing) !== JSON.stringify(lab)) {
+        if (!restored) fail('Лаба с таким id уже подключена с другим содержимым. Используйте новый id для отдельной работы.');
+        const originalId = lab.id;
+        let suffix = 1, id;
+        do { id = originalId.slice(0, 40) + '-import-' + suffix++; } while (labs.has(id));
+        lab.id = id; restored.labId = id; existing = undefined;
+      }
+      if (restored && existing && !await AppDialog.ask('Заменить ответы лабораторной «' + existing.title + '» данными из отчёта? Текущие ответы можно предварительно экспортировать.', {title:'Импорт отчёта', action:'Заменить ответы', danger:true})) return;
       if (!existing) {
         const saved = JSON.parse(localStorage.getItem(CFG_LAB_CATALOG_KEY) || '[]');
         if (!Array.isArray(saved) || saved.length >= 100) fail('Не удалось дополнить каталог загруженных лаб (максимум 100).');
