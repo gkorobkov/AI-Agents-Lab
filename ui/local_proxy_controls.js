@@ -25,8 +25,8 @@
       const heading=popupStatus.closest('#api-field-tooltip')?.querySelector('.help-parameter-path');
       if (heading) heading.textContent='Proxy URL · '+transport.getUrl();
       popupStatus.replaceChildren();
-      const hint = status.status === 'unreachable' ? transport.originHint() : '';
-      for (const [name, value] of [[tr('Статус','Status'),label(status.status)],['URL',status.url],[tr('Версия','Version'),status.version],[tr('CORS','CORS'),hint]]) {
+      const hint = ['unreachable','blocked'].includes(status.status) ? transport.localProxyHint() : '';
+      for (const [name, value] of [[tr('Статус','Status'),label(status.status)],['URL',status.url],[tr('Версия','Version'),status.version],[tr('Проверка','Troubleshooting'),hint]]) {
         if (!value) continue;
         const row=document.createElement('span'),caption=document.createElement('span'),text=document.createElement('span');
         caption.className='proxy-status-label';caption.textContent=name+':';text.textContent=value;

@@ -129,14 +129,15 @@ test('health reports confirmed permission denial separately from an ambiguous fa
   assert.equal((await environment(async () => Response.json({status:'ok'})).check()).status, 'invalid');
 });
 
-test('ambiguous CORS failure offers exact current public origin, not a path or a hardcoded site', async () => {
+test('local proxy failure offers port, version and browser checks without origin approval', async () => {
   const fail = () => Promise.reject(new TypeError('network'));
   const transport = environment(fail, {location:new URL('https://lab.example:444/?page=rag')});
   assert.equal((await transport.check()).status, 'unreachable');
-  assert.match(transport.originHint(), /--allow-origin https:\/\/lab\.example:444/);
-  assert.doesNotMatch(transport.originHint(), /page=rag/);
+  assert.match(transport.localProxyHint(), /1\.1\.0/);
+  assert.match(transport.localProxyHint(), /no origin approval is needed/);
+  assert.doesNotMatch(transport.localProxyHint(), /--allow-origin/);
   const local = environment(fail, {location:new URL('http://localhost:18743/?page=rag')});
-  assert.equal(local.originHint(), '');
+  assert.match(local.localProxyHint(), /actual port/);
   transport.setUrl('https://proxy.example');
-  assert.equal(transport.originHint(), '');
+  assert.equal(transport.localProxyHint(), '');
 });

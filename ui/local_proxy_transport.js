@@ -58,15 +58,13 @@
     return host === 'localhost' || host.endsWith('.localhost') || host === '[::1]' || /^127\.(?:\d+\.){2}\d+$/.test(host);
   }
 
-  function originHint() {
+  function localProxyHint() {
     let base;
     try { base = baseUrl(getUrl()); } catch (_) { return ''; }
-    if (!isLocal(base) || !['http:', 'https:'].includes(location.protocol) ||
-        ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return '';
-    const option = '--allow-origin ' + location.origin;
+    if (!isLocal(base)) return '';
     return tr(
-      'Если прокси уже запущен, проверьте разрешение для этого сайта (CORS). Остановите прокси (Ctrl+C), затем запустите с параметром ' + option + ' или введите этот origin в интерактивном файле запуска.',
-      'If the proxy is already running, check this site’s CORS permission. Stop the proxy (Ctrl+C), then start it with ' + option + ' or enter this origin in the interactive launcher.'
+      'Проверьте фактический порт в консоли Proxy и разрешение браузера на доступ к локальной сети. Если запущена старая версия Universal HTTP Proxy, обновите её до 1.1.0 или новее и запустите обычным способом: разрешать origin не нужно.',
+      'Check the actual port in the proxy console and the browser’s local network access permission. If you are running an older Universal HTTP Proxy, update to 1.1.0 or later and start it normally: no origin approval is needed.'
     );
   }
 
@@ -118,5 +116,5 @@
     return { status:'connected', url, version:typeof value.version === 'string' ? value.version : '' };
   }
 
-  globalThis.LocalProxyTransport = { fetch:proxyFetch, ready, getUrl, setUrl, storageKey, metadata, check, isLocal, originHint, tr };
+  globalThis.LocalProxyTransport = { fetch:proxyFetch, ready, getUrl, setUrl, storageKey, metadata, check, isLocal, localProxyHint, tr };
 })();

@@ -23,7 +23,7 @@ On a fresh site load, the consent overlay is expected. Accept the agreement your
 
 ## Proxy health contract
 
-Validate `/health` against service `universal-http-proxy` and status `ok`. After an actual relay response, recheck health when the shared proxy indicator is not connected; keep upstream API status separate from proxy availability.
+Validate `/health` against service `universal-http-proxy` and status `ok`. After an actual relay response, recheck health when the shared proxy indicator is not connected; keep upstream API status separate from proxy availability. Universal HTTP Proxy 1.1.0+ accepts all browser origins; do not suggest origin allowlists, origin prompts or --allow-origin. Troubleshooting should check the actual port, proxy version and browser local-network permission.
 
 ## Configuration
 
