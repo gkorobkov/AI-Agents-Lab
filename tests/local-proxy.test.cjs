@@ -10,11 +10,11 @@ const defaultUrl = html.match(/const CFG_LOCAL_PROXY_DEFAULT_URL = '([^']+)'/)[1
 const timeout = Number(html.match(/const CFG_LOCAL_PROXY_HEALTH_TIMEOUT_MS = (\d+)/)[1]);
 const targetHeader = 'X-Proxy-Target-URL';
 
-function environment(fetch, {storage = new Map(), standalone = false, navigator = {onLine:true}, dispatchEvent = () => {}} = {}) {
+function environment(fetch, {storage = new Map(), standalone = false, navigator = {onLine:true}, dispatchEvent = () => {}, location = new URL('https://lab.example/ui/')} = {}) {
   const env = {
     URL, Headers, AbortSignal, fetch, Event, dispatchEvent,
     navigator, document:{documentElement:{lang:'en'}},
-    location:new URL('https://lab.example/ui/'),
+    location,
     localStorage:{getItem:key => storage.get(key) ?? null, setItem:(key,value) => storage.set(key,value)}
   };
   if (!standalone) Object.assign(env, {CFG_LOCAL_PROXY_DEFAULT_URL:defaultUrl, CFG_LOCAL_PROXY_HEALTH_TIMEOUT_MS:timeout});
@@ -79,7 +79,7 @@ test('standalone pages read the central default and health checks omit credentia
     if (url === 'index.html') return new Response(html);
     assert.equal(options.credentials, 'omit');
     assert.equal(options.headers, undefined);
-    return Response.json({service:'ai-agents-local-proxy',status:'ok',version:'1.0'});
+    return Response.json({service:'universal-http-proxy',status:'ok',version:'1.0'});
   }, {standalone:true});
   const result = await transport.check();
   assert.equal(result.status, 'connected');
@@ -94,7 +94,7 @@ test('health recognises the universal proxy service running on localhost', async
   assert.equal(result.version, '1.0.0');
 });
 
-test('only a successful proxied response for the current address reports connectivity', async () => {
+test('any relay response for the current address triggers a health recheck, independent of upstream status', async () => {
   const events = [];
   let finish;
   const transport = environment(() => new Promise(resolve => { finish = resolve; }), {
@@ -107,6 +107,8 @@ test('only a successful proxied response for the current address reports connect
   const failed = transport.fetch('/api', {}, true);
   finish(new Response('', {status:502}));
   await failed;
+  assert.equal(events.at(-1), 'local-proxy-response');
+  events.length = 0;
   const stale = transport.fetch('/api', {}, true);
   transport.setUrl('http://localhost:19091');
   finish(new Response('ok'));
@@ -125,4 +127,16 @@ test('health reports confirmed permission denial separately from an ambiguous fa
   assert.equal((await denied.check()).status, 'blocked');
   assert.equal((await environment(offline).check()).status, 'unreachable');
   assert.equal((await environment(async () => Response.json({status:'ok'})).check()).status, 'invalid');
+});
+
+test('ambiguous CORS failure offers exact current public origin, not a path or a hardcoded site', async () => {
+  const fail = () => Promise.reject(new TypeError('network'));
+  const transport = environment(fail, {location:new URL('https://lab.example:444/?page=rag')});
+  assert.equal((await transport.check()).status, 'unreachable');
+  assert.match(transport.originHint(), /--allow-origin https:\/\/lab\.example:444/);
+  assert.doesNotMatch(transport.originHint(), /page=rag/);
+  const local = environment(fail, {location:new URL('http://localhost:18743/?page=rag')});
+  assert.equal(local.originHint(), '');
+  transport.setUrl('https://proxy.example');
+  assert.equal(transport.originHint(), '');
 });

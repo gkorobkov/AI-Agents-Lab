@@ -58,6 +58,18 @@
     return host === 'localhost' || host.endsWith('.localhost') || host === '[::1]' || /^127\.(?:\d+\.){2}\d+$/.test(host);
   }
 
+  function originHint() {
+    let base;
+    try { base = baseUrl(getUrl()); } catch (_) { return ''; }
+    if (!isLocal(base) || !['http:', 'https:'].includes(location.protocol) ||
+        ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname)) return '';
+    const option = '--allow-origin ' + location.origin;
+    return tr(
+      'Если прокси уже запущен, проверьте разрешение для этого сайта (CORS). Остановите прокси (Ctrl+C), затем запустите с параметром ' + option + ' или введите этот origin в интерактивном файле запуска.',
+      'If the proxy is already running, check this site’s CORS permission. Stop the proxy (Ctrl+C), then start it with ' + option + ' or enter this origin in the interactive launcher.'
+    );
+  }
+
   async function proxyFetch(originalUrl, options, enabled) {
     if (enabled !== true) return fetch(originalUrl, options);
     if (!getUrl()) await ready();
@@ -106,5 +118,5 @@
     return { status:'connected', url, version:typeof value.version === 'string' ? value.version : '' };
   }
 
-  globalThis.LocalProxyTransport = { fetch:proxyFetch, ready, getUrl, setUrl, storageKey, metadata, check, isLocal, tr };
+  globalThis.LocalProxyTransport = { fetch:proxyFetch, ready, getUrl, setUrl, storageKey, metadata, check, isLocal, originHint, tr };
 })();
