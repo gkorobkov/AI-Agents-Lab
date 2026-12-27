@@ -141,3 +141,42 @@ test('local proxy failure offers port, version and browser checks without origin
   transport.setUrl('https://proxy.example');
   assert.equal(transport.localProxyHint(), '');
 });
+
+
+// Exercise the real shared popover renderer, independent of the page that mounts it.
+test('proxy help includes a localized full installation guide in a new tab', async () => {
+  function element(tagName) {
+    return {
+      tagName, children:[], dataset:{}, isConnected:false,
+      append(...children) { this.children.push(...children); },
+      setAttribute(name,value) { this[name]=value; },
+      addEventListener() {}
+    };
+  }
+  for(const lang of ['ru','en']) {
+    let render;
+    const env = {
+      LocalProxyTransport:{
+        tr:(ru,en)=>lang==='en'?en:ru,
+        getUrl:()=>defaultUrl, ready:()=>Promise.resolve(defaultUrl)
+      },
+      FieldHelp:{attach(_button,callback) { render=callback; }},
+      document:{createElement:element,querySelectorAll:()=>[],addEventListener() {}},
+      addEventListener(){},queueMicrotask
+    };
+    env.window=env;
+    vm.runInNewContext(readFileSync(join(ui,'local_proxy_controls.js'),'utf8'),env);
+    env.ProxyControls.addControl(element('div'));
+    const popover=render();
+    const [help,install,form]=popover.children;
+    assert.equal(help.tagName,'p');
+    assert.equal(install.tagName,'p');assert.equal(form.tagName,'form');
+    const [copy,link]=install.children;
+    assert.match(copy,lang==='ru'?/следуйте инструкции/:/follow the guide/);
+    assert.equal(link.tagName,'a');
+    assert.equal(link.href,'https://github.com/gkorobkov/Infrastructure/blob/main/proxy/'+(lang==='ru'?'README_proxy_Setup_ru.md':'README_proxy.md'));
+    assert.match(link.textContent,lang==='ru'?/Скачивание, установка и запуск Proxy/:/Download, install and start Proxy/);
+    assert.equal(link.target,'_blank');assert.equal(link.rel,'noopener noreferrer');
+  }
+  await new Promise(resolve=>setImmediate(resolve));
+});

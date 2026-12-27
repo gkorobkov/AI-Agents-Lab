@@ -51,6 +51,7 @@ html[data-theme="light"] .proxy-option input[type="checkbox"] { color-scheme: li
 .proxy-dot[data-state="invalid"] { background: #f17075; }
 .proxy-popover { width: min(300px, calc(100vw - 46px)); }
 .proxy-popover p { margin: 0 0 6px; }
+.proxy-popover .proxy-install-link { color: var(--accent2, var(--cyan)); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
 .proxy-popover form { display: flex; flex-wrap: wrap; align-items: end; gap: 4px 6px; }
 .proxy-popover label { display: grid; flex: 1 1 135px; min-width: 0; margin: 0; gap: 3px; }
 .proxy-popover input, .proxy-popover button {

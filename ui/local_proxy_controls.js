@@ -69,6 +69,16 @@
       'Это общий адрес прокси для OpenAI API, Tools и RAG. Изменение адреса применяется ко всем запросам, для которых включён флажок «use Proxy». Прокси получает исходный URL и данные запроса, включая ключи API.',
       'OpenAI API, Tools and RAG share this proxy address. Changes apply to every request with use Proxy enabled. The proxy receives the original URL and request data, including API keys.'
     );
+    const install = document.createElement('p');
+    const guide = document.createElement('a');
+    guide.className = 'proxy-install-link';
+    guide.href = tr(
+      'https://github.com/gkorobkov/Infrastructure/blob/main/proxy/README_proxy_Setup_ru.md',
+      'https://github.com/gkorobkov/Infrastructure/blob/main/proxy/README_proxy.md'
+    );
+    guide.target = '_blank'; guide.rel = 'noopener noreferrer';
+    guide.textContent = tr('Скачивание, установка и запуск Proxy ↗', 'Download, install and start Proxy ↗');
+    install.append(tr('Если локальный прокси ещё не установлен, следуйте инструкции: ', 'If the local proxy is not installed yet, follow the guide: '), guide);
     const form = document.createElement('form');
     const caption = document.createElement('label');
     caption.textContent = 'Proxy URL';
@@ -93,7 +103,7 @@
         if (previous === transport.getUrl() || !pending) check();
       } catch (reason) { error.textContent = reason.message; }
     });
-    panel.append(help, form, popupStatus);
+    panel.append(help, install, form, popupStatus);
     queueMicrotask(refresh);
     return panel;
   }
